@@ -10,7 +10,7 @@ import (
 
 var colors = map[string]string{
 	"src": "#4a7fd4", "core": "#d4943a", "out": "#4f9a62", "warn": "#d0574b",
-	"info": "#8a6fd1", "who": "#222", "note": "#d8c25a", "p2": "#9b968c",
+	"info": "#8a6fd1", "who": "#222", "note": "#d8c25a", "p2": "#9b968c", "gap": "#d0574b",
 }
 
 var reservedIDs = map[string]bool{"end": true, "graph": true, "subgraph": true, "style": true, "class": true}
@@ -197,7 +197,7 @@ func ToMermaid(b *board.Board) (string, error) {
 		seen[k] = true
 
 		line := "  classDef " + k + " stroke:" + colors[k] + ",stroke-width:1.6px"
-		if k == "p2" {
+		if k == "p2" || k == "gap" {
 			line += ",stroke-dasharray:5 4"
 		}
 

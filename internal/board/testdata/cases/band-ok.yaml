@@ -1,0 +1,5 @@
+groups:
+  top: { label: Top, band: top }
+  bottom: { label: Bottom, band: bottom, counts: true }
+nodes:
+  a: { title: A, group: top }

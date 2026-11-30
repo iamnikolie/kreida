@@ -1,0 +1,108 @@
+{
+  "title": "Lanes with stages",
+  "sub": "",
+  "direction": "LR",
+  "layout": "lanes",
+  "style": "clean",
+  "legend": [],
+  "groups": [
+    {
+      "id": "owner",
+      "label": "Owner",
+      "kind": null,
+      "direction": null,
+      "parent": null,
+      "counts": true
+    },
+    {
+      "id": "agents",
+      "label": "Agents",
+      "kind": null,
+      "direction": null,
+      "parent": null
+    }
+  ],
+  "nodes": [
+    {
+      "id": "a",
+      "title": "Target list",
+      "text": "",
+      "kind": "plain",
+      "group": "agents",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": 0,
+      "fields": null,
+      "live": null,
+      "who": [
+        {
+          "kind": "agent",
+          "name": "scout"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "title": "First emails",
+      "text": "",
+      "kind": "plain",
+      "group": "agents",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": 0,
+      "fields": null,
+      "live": null,
+      "who": [
+        {
+          "kind": "agent",
+          "name": "mailer"
+        }
+      ]
+    },
+    {
+      "id": "d",
+      "title": "Proposal",
+      "text": "",
+      "kind": "plain",
+      "group": "owner",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": 1,
+      "fields": null,
+      "live": null,
+      "who": [
+        {
+          "kind": "person",
+          "name": "Anna"
+        },
+        {
+          "kind": "agent",
+          "name": "estimator"
+        }
+      ]
+    },
+    {
+      "id": "p1",
+      "title": "Anna",
+      "text": "owner and the person who signs every contract",
+      "kind": "who",
+      "group": "owner",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": 1,
+      "fields": null,
+      "live": null
+    }
+  ],
+  "edges": [],
+  "steps": [],
+  "stages": [
+    "Find",
+    "Sell",
+    "Sign"
+  ]
+}

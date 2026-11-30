@@ -1,0 +1,2 @@
+nodes:
+  a: { title: A, fields: [id], who: [agent: crm] }

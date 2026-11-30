@@ -19,3 +19,6 @@
 .react-flow__edge.b-2 .react-flow__edge-path, .react-flow__edge.b-2 .rough-edge { stroke: var(--out); }
 .react-flow__edge.b-3 .react-flow__edge-path, .react-flow__edge.b-3 .rough-edge { stroke: var(--info); }
 .react-flow__edge.b-4 .react-flow__edge-path, .react-flow__edge.b-4 .rough-edge { stroke: var(--warn); }
+
+/* columns: the arrow from one stage's header to the next */
+.react-flow__edge.flow .react-flow__edge-path, .react-flow__edge.flow .rough-edge { stroke-width: 2.4; }

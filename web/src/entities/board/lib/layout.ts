@@ -3,6 +3,9 @@ import { Position, type Edge, type Node } from '@xyflow/react';
 import type { Board, Dir, Pos } from '@shared/api';
 import { BORDER, ROW, headH, rowSides, size } from '@entities/card/@x/board';
 import type { RoutedData } from '@entities/edge/@x/board';
+import { withBands } from './bands';
+import { columns } from './columns';
+import { COUNTS_LINE, countsOf } from './counts';
 import { edgesOf } from './edges';
 import { defaultFolds, fold, type Tile } from './fold';
 import { lanes } from './lanes';
@@ -64,10 +67,19 @@ export const wrapsTo = (box: { width: number; height: number }, frame: Frame): b
   box.width / Math.max(box.height, 1) > WIDER * (frame.width / Math.max(frame.height, 1)) && box.width * (frame.zoom ?? 1) > frame.width;
 
 /** A phone is too narrow for a left-to-right flow: LR/RL boards flow DOWN there, the board file stays as it is. Lanes are rows by meaning and keep theirs. */
-export const flowsDown = (b: Board, phone: boolean | undefined): boolean => !!phone && b.layout !== 'lanes' && (b.direction === 'LR' || b.direction === 'RL');
+export const flowsDown = (b: Board, phone: boolean | undefined): boolean =>
+  !!phone && b.layout !== 'lanes' && b.layout !== 'columns' && (b.direction === 'LR' || b.direction === 'RL');
 
-/** Board -> positioned React Flow nodes and routed edges. Saved positions (`pos`) override the computed ones, except on a phone that re-lays a board out. */
-export async function layout(src: Board, pos: Pos, board: string, { phone, frame, folds }: LayoutOptions = {}): Promise<{ nodes: Node[]; edges: Edge[] }> {
+/**
+ * Board -> positioned React Flow nodes and routed edges. Saved positions (`pos`) override the computed ones, except on a
+ * phone that re-lays a board out. Bands (`band:`) go above and below whatever the board's layout draws.
+ */
+export function layout(src: Board, pos: Pos, board: string, opts: LayoutOptions = {}): Promise<{ nodes: Node[]; edges: Edge[] }> {
+  return withBands(src, flowsDown(src, opts.phone) ? {} : pos, board, !!opts.phone, b => body(b, pos, board, opts));
+}
+
+async function body(src: Board, pos: Pos, board: string, { phone, frame, folds }: LayoutOptions): Promise<{ nodes: Node[]; edges: Edge[] }> {
+  if (src.layout === 'columns') return columns(src, pos, board, !!phone);
   if (src.layout === 'matrix') {
     const nodes = matrix(src, pos, board, !!phone), at = new Map<string, { x: number; y: number; w: number; h: number }>();
     for (const n of nodes) {
@@ -96,18 +108,20 @@ export async function layout(src: Board, pos: Pos, board: string, { phone, frame
   const visible = b.edges.filter(e => !e.hidden);
   if (b.layout === 'lanes') return { nodes: lanes(b, pos, board, !!phone), edges: edgesOf(visible) };
   const include = visible.some(e => parentOf(e.from) !== parentOf(e.to));
+  const counts = new Map(b.groups.map(g => [g.id, countsOf(b, g.id)]));
 
   /** The ELK graph of the board; `wrap` shapes a flat chain into rows of this aspect ratio. */
   const graph = (wrap: number | null): ElkNode => {
     const containers = new Map<string | null, ElkNode>();
-    const opts = (dir: Dir, pad: boolean) => ({
+    const opts = (dir: Dir, pad: boolean, head = 48) => ({
       ...base, ...(include && pad ? {} : order), 'elk.direction': ELKDIR[dir],
       'elk.hierarchyHandling': include ? 'INCLUDE_CHILDREN' : 'SEPARATE_CHILDREN',
-      ...(pad ? { 'elk.padding': '[top=48,left=28,bottom=28,right=28]' } : {}),
+      ...(pad ? { 'elk.padding': `[top=${head},left=28,bottom=28,right=28]` } : {}),
     });
     const root: ElkNode = { id: '__root', layoutOptions: opts(flow(b.direction), false), children: [], edges: [] };
     containers.set(null, root);
-    for (const g of b.groups) containers.set(g.id, { id: g.id, layoutOptions: opts(dirOf(g.id), true), children: [], edges: [] });
+    for (const g of b.groups)
+      containers.set(g.id, { id: g.id, layoutOptions: opts(dirOf(g.id), true, 48 + (counts.get(g.id) ? COUNTS_LINE : 0)), children: [], edges: [] });
     for (const g of b.groups) containers.get(parentOf(g.id))!.children!.push(containers.get(g.id)!);
     for (const n of b.nodes) {
       const sz = size(n, { phone }), el: ElkNode = { id: n.id, ...sz };
@@ -169,7 +183,7 @@ export async function layout(src: Board, pos: Pos, board: string, { phone, frame
       const common = { id: c.id, position, ...(parent ? { parentId: parent } : {}) };
       if (groups.has(c.id)) {
         const g = groups.get(c.id)!;
-        rf.push({ ...common, type: 'zone', data: { label: g.label, kind: g.kind, dir: dirOf(g.id), pdir: dirOf(g.parent), foldable: true },
+        rf.push({ ...common, type: 'zone', data: { label: g.label, kind: g.kind, dir: dirOf(g.id), pdir: dirOf(g.parent), foldable: true, counts: counts.get(g.id) },
           style: { width: c.width, height: c.height }, zIndex: -1 });
         walk(c, c.id, ox + (c.x ?? 0), oy + (c.y ?? 0));
       } else {

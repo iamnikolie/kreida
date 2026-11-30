@@ -9,6 +9,7 @@
 .chip.k-out i { border-color: var(--out); background: var(--out-bg); }
 .chip.k-warn i { border-color: var(--warn); background: var(--warn-bg); }
 .chip.k-info i { border-color: var(--info); background: var(--info-bg); }
+.chip.k-gap i { border-style: dashed; border-color: var(--warn); background: transparent; }
 .chip.k-p2 i { border-style: dashed; border-color: var(--p2); background: transparent; }
 .chip.k-who i { border-color: var(--who); background: var(--who-bg); border-radius: 999px; }
 .chip.k-note i { border: none; background: var(--note-bg); }

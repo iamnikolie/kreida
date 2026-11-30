@@ -1,0 +1,5 @@
+layout: columns
+stages: [One, Two]
+groups: { a: A, b: B }
+nodes:
+  x: { title: X, group: a, kind: gap }

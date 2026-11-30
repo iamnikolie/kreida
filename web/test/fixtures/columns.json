@@ -1,0 +1,309 @@
+{
+  "title": "How the studio works",
+  "sub": "Four stages, who does each block",
+  "direction": "LR",
+  "layout": "columns",
+  "style": "clean",
+  "legend": [
+    {
+      "kind": "core",
+      "label": "Work"
+    },
+    {
+      "kind": "gap",
+      "label": "Nobody does it"
+    }
+  ],
+  "groups": [
+    {
+      "id": "people",
+      "label": "People",
+      "kind": null,
+      "direction": null,
+      "parent": null,
+      "band": "top"
+    },
+    {
+      "id": "find",
+      "label": "Find",
+      "kind": null,
+      "direction": null,
+      "parent": null,
+      "counts": true
+    },
+    {
+      "id": "sell",
+      "label": "Sell",
+      "kind": null,
+      "direction": null,
+      "parent": null,
+      "counts": true
+    },
+    {
+      "id": "deliver",
+      "label": "Deliver",
+      "kind": null,
+      "direction": null,
+      "parent": null,
+      "counts": true
+    },
+    {
+      "id": "qa",
+      "label": "Checks",
+      "kind": null,
+      "direction": null,
+      "parent": "deliver"
+    },
+    {
+      "id": "infra",
+      "label": "Shared agent infrastructure",
+      "kind": null,
+      "direction": null,
+      "parent": null,
+      "band": "bottom"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "p1",
+      "title": "Anna",
+      "text": "owner",
+      "kind": "who",
+      "group": "people",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null
+    },
+    {
+      "id": "p2",
+      "title": "Boris",
+      "text": "sales",
+      "kind": "who",
+      "group": "people",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null
+    },
+    {
+      "id": "f1",
+      "title": "Target list",
+      "text": "",
+      "kind": "core",
+      "group": "find",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null,
+      "who": [
+        {
+          "kind": "agent",
+          "name": "scout"
+        }
+      ]
+    },
+    {
+      "id": "f2",
+      "title": "First emails",
+      "text": "",
+      "kind": "core",
+      "group": "find",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null,
+      "who": [
+        {
+          "kind": "agent",
+          "name": "mailer"
+        },
+        {
+          "kind": "person",
+          "name": "Boris"
+        }
+      ]
+    },
+    {
+      "id": "f3",
+      "title": "Posts and content",
+      "text": "nobody runs it",
+      "kind": "gap",
+      "group": "find",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null
+    },
+    {
+      "id": "s1",
+      "title": "Brief call",
+      "text": "",
+      "kind": "core",
+      "group": "sell",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null,
+      "who": [
+        {
+          "kind": "person",
+          "name": "Boris"
+        },
+        {
+          "kind": "person",
+          "name": "Anna"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "Objections",
+      "text": "",
+      "kind": "gap",
+      "group": "sell",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null
+    },
+    {
+      "id": "d1",
+      "title": "Project plan",
+      "text": "",
+      "kind": "core",
+      "group": "deliver",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null,
+      "who": [
+        {
+          "kind": "person",
+          "name": "Anna"
+        }
+      ]
+    },
+    {
+      "id": "d2",
+      "title": "Review",
+      "text": "",
+      "kind": "core",
+      "group": "qa",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null,
+      "who": [
+        {
+          "kind": "agent",
+          "name": "reviewer"
+        }
+      ]
+    },
+    {
+      "id": "d3",
+      "title": "Acceptance tests",
+      "text": "",
+      "kind": "gap",
+      "group": "qa",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null
+    },
+    {
+      "id": "d4",
+      "title": "Report",
+      "text": "",
+      "kind": "core",
+      "group": "deliver",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null,
+      "who": [
+        {
+          "kind": "agent",
+          "name": "reporter"
+        }
+      ]
+    },
+    {
+      "id": "loose",
+      "title": "Not in a stage",
+      "text": "",
+      "kind": "plain",
+      "group": null,
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null
+    },
+    {
+      "id": "i1",
+      "title": "CRM",
+      "text": "",
+      "kind": "info",
+      "group": "infra",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null
+    },
+    {
+      "id": "i2",
+      "title": "Agent memory",
+      "text": "",
+      "kind": "info",
+      "group": "infra",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0-p2-s1",
+      "from": "p2",
+      "to": "s1",
+      "label": ""
+    },
+    {
+      "id": "e1-f2-s1",
+      "from": "f2",
+      "to": "s1",
+      "label": "warm lead"
+    }
+  ],
+  "steps": []
+}

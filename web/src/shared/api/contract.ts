@@ -15,7 +15,11 @@ export interface BNode {
   x?: Corner; y?: Corner;
   /** Its picture. No path ever reaches the page: the hash names the bytes, the pixel size reserves the room. */
   image?: BImage;
+  /** Who does the card's work: agents and people, drawn as tags under its text. */
+  who?: BChip[];
 }
+/** A doer named on a card. */
+export interface BChip { kind: 'agent' | 'person'; name: string }
 /** A card's picture, or, on the owner's own page only, why there is none. */
 export interface BImage { sha256?: string; type?: string; w?: number; h?: number; error?: ImageError }
 export type ImageError = 'missing' | 'unreadable' | 'unsupported' | 'too-big';
@@ -26,7 +30,13 @@ export interface BAxis { label: string; low: string; high: string }
 export interface BMatrix { x: BAxis; y: BAxis; hot?: string; quadrants: Record<string, string> }
 export interface BQuestion { text: string; done?: boolean; on?: string }
 export interface BTerm { term: string; text: string; aka: string[] }
-export interface BGroup { id: string; label: string; kind: string | null; direction: Dir | null; parent: string | null; collapsed?: boolean }
+export interface BGroup {
+  id: string; label: string; kind: string | null; direction: Dir | null; parent: string | null; collapsed?: boolean;
+  /** A top-level group taken out of the layout into a row as wide as the board, above or below it. */
+  band?: 'top' | 'bottom';
+  /** Under its label: how many agents, people and gaps its cards name. */
+  counts?: boolean;
+}
 export interface BEdge {
   id: string; from: string; to: string; label: string;
   dashed?: boolean; hidden?: boolean; thick?: boolean; animated?: boolean;
@@ -34,12 +44,14 @@ export interface BEdge {
 }
 export interface BStep { title: string; show: string[]; hide: string[] }
 export interface Board {
-  title: string; sub: string; direction: Dir; layout: 'auto' | 'lanes' | 'matrix' | 'radial'; style: 'clean' | 'sketch';
+  title: string; sub: string; direction: Dir; layout: 'auto' | 'lanes' | 'matrix' | 'radial' | 'columns'; style: 'clean' | 'sketch';
   legend: { kind: string; label: string }[];
   groups: BGroup[]; nodes: BNode[]; edges: BEdge[]; steps: BStep[];
   matrix?: BMatrix; questions?: BQuestion[]; terms?: BTerm[];
   /** The language of the board's words, when the file names it. */
   lang?: 'ru' | 'uk' | 'en';
+  /** The headers of a lanes board's columns: stage i heads the cards with `step: i`. */
+  stages?: string[];
 }
 export type Pos = Record<string, { x: number; y: number }>;
 export interface BoardResp {

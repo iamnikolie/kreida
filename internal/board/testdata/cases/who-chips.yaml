@@ -1,0 +1,8 @@
+title: Tags
+nodes:
+  a: { title: Block, who: [agent: crm, person: "Anna K", agent: "  "] }
+  b:
+    title: Block list form
+    who:
+      - agent: mailer
+      - person: Boris

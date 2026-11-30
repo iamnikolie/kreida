@@ -68,6 +68,41 @@ function chipHeight(n: BNode, inner: number, phone: boolean): number {
   return 11 + 19 * Math.ceil((13 + label + 34) / room); // the dot and its gap, the label and its gap, a short value
 }
 
+/** A pill grows with its text up to this width; text that needs more makes the card a box (see `pillFits`). */
+const PILL_MAX = 320;
+
+/** The width of a card drawn as a pill (`kind: who`, `shape: pill`). */
+function pillWidth(n: BNode, phone: boolean): number {
+  const w = Math.max(110, n.title.length * 9.5 + 60, n.text.length * 7.6 + 60) + (hasIcon(n) ? 26 : 0);
+  return Math.min(n.width ?? Math.min(w, PILL_MAX), phone ? PHONE_CARD_MAX : Infinity);
+}
+
+/**
+ * Whether a `who` or `shape: pill` card is drawn as a pill: its text fits on one line, and it has no tags or picture.
+ * Otherwise it is a box of the same colours, as tall as its text, so nothing is cut at the rounded ends.
+ */
+export function pillFits(n: BNode, phone = false): boolean {
+  if (n.kind !== 'who' && n.shape !== 'pill') return false;
+  if (n.who?.length || n.image) return false;
+  return !n.text || n.text.length * 7.6 + 44 + (hasIcon(n) ? 26 : 0) <= pillWidth(n, phone);
+}
+
+/** Tags (`who:`) on a card: the gap above them, rows of 20 px tags 4 px apart (`.card .who` in card.css). */
+export const TAG_H = 20, TAG_GAP = 4, TAGS_TOP = 8;
+/** A tag's estimated width: agents are set in a monospace face, people in the card's. */
+export const tagWidth = (c: { kind: string; name: string }) => Math.ceil(c.name.length * (c.kind === 'agent' ? 7.3 : 7) + 18);
+
+/** The height a card's tags take inside `inner` px, packed in rows. */
+export function tagsHeight(n: Pick<BNode, 'who'>, inner: number): number {
+  if (!n.who?.length) return 0;
+  let rows = 1, x = 0;
+  for (const c of n.who) {
+    const w = Math.min(tagWidth(c), inner);
+    if (x && x + TAG_GAP + w > inner) { rows++; x = w; } else x += (x ? TAG_GAP : 0) + w;
+  }
+  return TAGS_TOP + rows * TAG_H + (rows - 1) * TAG_GAP;
+}
+
 export function size(n: BNode, { phone = false, caption = false }: SizeOpts = {}) {
   if (n.fields) return { width: tableWidth(n), height: Math.ceil(2 * BORDER + headH(n) + n.fields.length * ROW + 6) };
   if (n.rows) {
@@ -76,12 +111,11 @@ export function size(n: BNode, { phone = false, caption = false }: SizeOpts = {}
   }
   if (n.kind === 'note' && n.text) {
     const width = Math.min(noteWidth(n), phone ? PHONE_TABLE_MAX : Infinity);
-    return { width, height: noteHeight(n, width) + (caption ? CAPTION : 0) + imageRoom(n, width) };
+    return { width, height: noteHeight(n, width) + (caption ? CAPTION : 0) + imageRoom(n, width) + tagsHeight(n, width - 36) };
   }
   const most = phone ? PHONE_CARD_MAX : Infinity, lines = (n: number) => (phone ? Math.min(n, 2) : n), extra = caption ? CAPTION : 0;
-  if (n.kind === 'who' || n.shape === 'pill') {
-    const w = Math.max(110, n.title.length * 9.5 + 60, n.text.length * 7.6 + 60) + (hasIcon(n) ? 26 : 0);
-    const width = Math.min(n.width ?? w, most);
+  if (pillFits(n, phone)) {
+    const width = pillWidth(n, phone);
     const tl = lines(Math.max(1, Math.ceil((n.title.length * 9.5) / (width - 40 - (hasIcon(n) ? 26 : 0)))));
     const chip = phone ? chipHeight(n, width - 40 - (hasIcon(n) ? 26 : 0), true) : 0; // a pill's chip counts on a phone, where a value must not drop
     return { width, height: (n.text ? 66 : 48) + (tl - 1) * 21 + chip + extra };
@@ -91,5 +125,5 @@ export function size(n: BNode, { phone = false, caption = false }: SizeOpts = {}
   const tl = lines(Math.max(1, Math.ceil((n.title.length * 8.9) / inner)));
   // on a phone the icon takes its column from the text too, and a column this narrow wastes a share of each line to word breaks
   const dl = n.text ? Math.ceil((n.text.length * 7.3) / ((width - 36 - (phone && hasIcon(n) ? 28 : 0)) * (phone ? 0.85 : 1))) : 0;
-  return { width, height: Math.max(58, 30 + tl * 21 + (dl ? 6 + dl * 18 : 0) + chipHeight(n, inner, phone) + extra) + imageRoom(n, width) };
+  return { width, height: Math.max(58, 30 + tl * 21 + (dl ? 6 + dl * 18 : 0) + tagsHeight(n, inner) + chipHeight(n, inner, phone) + extra) + imageRoom(n, width) };
 }

@@ -6,6 +6,23 @@
 .zone.k-p2 { border-style: dashed; background: transparent; }
 .react-flow__node-zone.selected .zone { border-color: var(--edge); }
 
+/* a group's counts (counts: true): one quiet line under its label */
+.zone .zc { position: absolute; top: 33px; left: 0; right: 0; text-align: center; font-size: 11.5px; line-height: 14px; color: var(--muted); }
+.zone .zc b { font-weight: 600; color: var(--warn); }
+.zone.lane .zc { top: calc(50% + 10px); right: auto; width: 150px; padding-left: 22px; box-sizing: border-box; text-align: left; }
+.phone .zone.lane .zc { display: none; }
+
+/* columns (layout: columns): a stage's header reads a size up; bands (band: top|bottom) span the board */
+.zone.column .zl { font-size: 12.5px; color: var(--fg); }
+.zone.band { border-radius: 18px; }
+
+/* the headers of a lanes board's columns (stages:) */
+.stagehead { box-sizing: border-box; width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px;
+  font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--fg);
+  border-bottom: 2px solid var(--zone-line); text-align: center; }
+.sketch .stagehead { font-family: 'Caveat', cursive; font-size: 16px; letter-spacing: .04em; }
+.share .stagehead { font-family: inherit; font-size: 12px; letter-spacing: .1em; }
+
 /* swimlanes */
 .zone.lane { border-radius: 16px; }
 .zone.lane .zl { top: 0; bottom: 0; left: 0; right: auto; width: 150px; display: flex; align-items: center; justify-content: flex-start;

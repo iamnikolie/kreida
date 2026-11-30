@@ -34,7 +34,8 @@ func warnImages(a *App, name string, problems []images.Problem) {
 	}
 }
 
-// warnBoardImages is warnImages for the board in its file as it is now. A board that cannot be read has other news.
+// warnBoardImages is warnImages for the board in its file as it is now, followed by the board's own warnings (see
+// board.Warnings). A board that cannot be read has other news.
 func warnBoardImages(a *App, rt session, name string) {
 	text, err := os.ReadFile(rt.paths.BoardFile(name))
 	if err != nil {
@@ -48,6 +49,10 @@ func warnBoardImages(a *App, rt session, name string) {
 
 	set := images.Attach(b, rt.paths.Dir)
 	warnImages(a, name, slices.Concat(set.Problems, set.Notes))
+
+	for _, w := range board.Warnings(b) {
+		fmt.Fprintf(a.Err, "kreida: %s: %s\n", name, w)
+	}
 }
 
 // boardFile checks a board name and returns the path of its file.

@@ -22,6 +22,8 @@ type Board struct {
 	Terms     []Term     `json:"terms,omitempty"`
 	// Lang is the language of the board's words (ru, uk, en): the page labels its own bits on the canvas in it.
 	Lang string `json:"lang,omitempty"`
+	// Stages head the columns of `layout: lanes`: stage i names the cards with `step: i`.
+	Stages []string `json:"stages,omitempty"`
 }
 
 // Matrix holds a 2×2's axes. Corners are "<x>-<y>": "low-high" is low on x, high on y.
@@ -68,6 +70,10 @@ type Group struct {
 	Parent    *string `json:"parent"`
 	// Collapsed starts the group folded into one tile on the page (the reader can unfold it).
 	Collapsed bool `json:"collapsed,omitempty"`
+	// Band ("top" or "bottom") takes a top-level group out of the layout into a row as wide as the board, above or below it.
+	Band string `json:"band,omitempty"`
+	// Counts shows under the label how many agents, people and gaps the group's cards name.
+	Counts bool `json:"counts,omitempty"`
 }
 
 // Node is a card; with Fields it is a table row set.
@@ -89,6 +95,8 @@ type Node struct {
 	// X and Y place the card in a quadrant of `layout: matrix`: "low" or "high".
 	X string `json:"x,omitempty"`
 	Y string `json:"y,omitempty"`
+	// Who names who does the card's work: agents and people, drawn as small tags on the card.
+	Who []Chip `json:"who,omitempty"`
 	// ImagePath is the board file's `image:` value. It stays on this machine: no JSON ever carries it.
 	ImagePath string `json:"-"`
 	// Image is the picture ImagePath led to, filled in by internal/images; Parse leaves it nil.
@@ -103,6 +111,12 @@ type Image struct {
 	W      int    `json:"w,omitempty"`
 	H      int    `json:"h,omitempty"`
 	Error  string `json:"error,omitempty"`
+}
+
+// Chip is one doer named on a card: an agent or a person.
+type Chip struct {
+	Kind string `json:"kind"`
+	Name string `json:"name"`
 }
 
 // Cell is a table cell; a score tints it (the table's lowest red, its highest green).

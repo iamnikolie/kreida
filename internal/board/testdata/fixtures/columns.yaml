@@ -1,0 +1,29 @@
+title: How the studio works
+sub: Four stages, who does each block
+layout: columns
+legend: { core: Work, gap: Nobody does it }
+groups:
+  people: { label: People, band: top }
+  find: { label: Find, counts: true }
+  sell: { label: Sell, counts: true }
+  deliver: { label: Deliver, counts: true }
+  qa: { label: Checks, parent: deliver }
+  infra: { label: Shared agent infrastructure, band: bottom }
+nodes:
+  p1: { title: Anna, text: owner, kind: who, group: people }
+  p2: { title: Boris, text: sales, kind: who, group: people }
+  f1: { title: Target list, kind: core, group: find, who: [agent: scout] }
+  f2: { title: First emails, kind: core, group: find, who: [agent: mailer, person: Boris] }
+  f3: { title: Posts and content, kind: gap, group: find, text: nobody runs it }
+  s1: { title: Brief call, kind: core, group: sell, who: [person: Boris, person: Anna] }
+  s2: { title: Objections, kind: gap, group: sell }
+  d1: { title: Project plan, kind: core, group: deliver, who: [person: Anna] }
+  d2: { title: Review, kind: core, group: qa, who: [agent: reviewer] }
+  d3: { title: Acceptance tests, kind: gap, group: qa }
+  d4: { title: Report, kind: core, group: deliver, who: [agent: reporter] }
+  loose: Not in a stage
+  i1: { title: CRM, kind: info, group: infra }
+  i2: { title: Agent memory, kind: info, group: infra }
+edges:
+  - p2 -> s1
+  - f2 -> s1: warm lead

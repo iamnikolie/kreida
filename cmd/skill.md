@@ -87,10 +87,13 @@ edges:                   # strings; chains allowed; ": label" at the end labels 
 ```
 
 Swimlanes (who does what, in which order): `layout: lanes`. Top-level groups become horizontal lanes,
-columns come from edges (longest path) or an explicit `step: 0..n` on a node.
+columns come from edges (longest path) or an explicit `step: 0..n` on a node. Cards of one lane with the same step
+stack in one cell, so give a stage's cards the same `step` instead of one step each. `stages: [..]` heads the columns:
+stage i over step i (a stage without cards keeps its column).
 
 ```yaml
 layout: lanes
+stages: [Найти, Продать, Подписать]
 groups: { reviewer: Редактор, author: Автор }
 nodes:
   k1: { title: Дать доступ, kind: src, group: reviewer }
@@ -99,12 +102,44 @@ nodes:
 edges: [ k1 -> c1 ]
 ```
 
+Columns (stages of a flow, each a stack of work blocks — an org or process architecture): `layout: columns`.
+Top-level groups become columns of one width and one height, side by side and aligned at the top, in file order; an
+arrow joins each column's header to the next, so no edges are needed. Cards stack inside their column in file order,
+as wide as it; a group inside a column is a box in the stack. Cards in no group make a last column without a header.
+Edges you add run straight. On a phone the columns stack down the screen.
+
+Bands: `band: top` or `band: bottom` on a top-level group takes it out of the layout into a row as wide as the board,
+above or below it (the people over a flow, the shared infrastructure under it). A band's cards sit in a row in file
+order and wrap when wider than the board. Bands work with every layout.
+
+Who does a block: `who: [agent: crm, person: Анна]` on a card draws small tags under its text — agents in a mono face
+and violet, people as dark tags. A block nobody does yet is `kind: gap`: a dashed red outline and a red title.
+`counts: true` on a group adds a line under its label: distinct agents and people named in its cards, and its gaps.
+
+```yaml
+title: Как работает бюро
+layout: columns
+legend: { core: Работа, gap: Никто не делает }
+groups:
+  people: { label: Люди, band: top }
+  find: { label: Найти, counts: true }
+  sell: { label: Продать, counts: true }
+  infra: { label: Общая инфраструктура, band: bottom }
+nodes:
+  anna: { title: Анна, text: владелец, kind: who, group: people }
+  f1: { title: Письма первого касания, kind: core, group: find, who: [agent: mailer, person: Анна] }
+  f2: { title: Посты и контент, kind: gap, group: find }
+  s1: { title: Предложение и смета, kind: core, group: sell, who: [agent: estimator] }
+  crm: { title: CRM, kind: info, group: infra }
+```
+
 Before/after: `direction: LR`, two groups with `direction: TB`, one edge `was => will: label` between the groups.
 
 Templates (`kreida new <name> [title] --template <type>`, then rewrite the cards): `lanes` — who does what
 (client / assistant / human); `sequence` — messages in order; `mindmap` — topic → branches → ideas, radial;
 `matrix` — a 2×2 (effect × effort); `compare` — options × criteria table and the decision as a note; `schema` —
 tables with fields; `before-after` — now vs with the assistant as two presentation steps; `flow` (default).
+For stages each holding several blocks with who does them, write `layout: columns` (above) by hand.
 Pick by the question: "who does what" → lanes, "what happens in what order between people" → sequence,
 "what do we store" → schema, "what changes for her" → before-after, "which option" → compare,
 "what first" → matrix, "what could we do" → mindmap.
@@ -216,7 +251,9 @@ for the final scheme a client keeps.
 
 Kinds (colour roles): `src` blue (inputs), `core` amber (processing), `out` green (results),
 `warn` red (risk/problem), `info` violet, `who` dark pill (a person/role), `note` yellow sticky,
-`p2` dashed grey (later / out of scope), `plain` (default, white). Groups take `kind: p2` for a dashed zone.
+`gap` dashed red outline (work nobody does yet), `p2` dashed grey (later / out of scope), `plain` (default, white).
+Groups take `kind: p2` for a dashed zone. A `who` card stays a pill while its text fits one line; longer text, tags or a
+picture make it a box of the same colours, so nothing is cut.
 
 Icons: any lucide name in kebab-case (`mail`, `send`, `database`, `user`, `bot`, `calendar`, `file-text`,
 `search`, `bell`, `message-circle`, `shield-check`, `sparkles`, `clock`, `users`, `inbox`).
@@ -264,8 +301,8 @@ published board, the cloud within seconds, by the same route as a changed board.
 Inside `{ … }` quote any value that has a comma, colon or `|`: `text: "тема, описание"`.
 
 Layout is automatic (ELK). When an edge crosses a group border, the whole board flows in the board's
-`direction` and a group's own `direction` is ignored — draw before/after with `direction: LR` and edges from
-a shared card into each group. Node order in the file is kept. Groups without edges inside lay their nodes in a line
+`direction` and a group's own `direction` is ignored (`kreida set` warns on stderr) — draw before/after with
+`direction: LR` and edges from a shared card into each group; for stages side by side use `layout: columns`. Node order in the file is kept. Groups without edges inside lay their nodes in a line
 in the group's direction; top-level groups without edges between them stack in the board's direction —
 so "rows of scenarios" = `direction: TB` on the board + `direction: LR` on each group.
 Edges may point to a group id. Unknown ids in edges become plain nodes.

@@ -22,10 +22,17 @@ export const defaultFolds = (b: Board): Set<string> => new Set(b.groups.filter(g
 
 const HINT = 2;
 
+/** The groups that can fold: a band (`band:`) and the groups inside it stay open, being laid out apart from the rest. */
+function foldable(b: Board, folds: Set<string>): Set<string> {
+  const groups = new Map(b.groups.map(g => [g.id, g]));
+  const banded = (id: string) => { for (let g = groups.get(id), n = 0; g && n <= groups.size; g = groups.get(g.parent ?? ''), n++) if (g.band) return true; return false; };
+  return new Set([...folds].filter(id => groups.has(id) && !banded(id)));
+}
+
 /** Where a card or group shows with these groups folded: the tile of its outermost folded group, else itself. */
 export function foldedInto(b: Board, folds: Set<string>): (id: string) => string {
   const groups = new Map(b.groups.map(g => [g.id, g]));
-  const shut = new Set([...folds].filter(id => groups.has(id)));
+  const shut = foldable(b, folds);
   const groupOf = new Map(b.nodes.map(n => [n.id, n.group]));
   const outer = (gid: string | null | undefined): string | null => {
     let found: string | null = null;
@@ -44,7 +51,7 @@ export function rollUp(counts: Map<string, number>, into: (id: string) => string
 
 export function fold(b: Board, folds: Set<string>): { board: Board; tiles: Map<string, Tile> } {
   const groups = new Map(b.groups.map(g => [g.id, g]));
-  const shut = new Set([...folds].filter(id => groups.has(id)));
+  const shut = foldable(b, folds);
   if (!shut.size) return { board: b, tiles: new Map() };
 
   // the outermost folded group a group lies in (itself included), null when none

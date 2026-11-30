@@ -14,9 +14,9 @@ import (
 var (
 	dirs     = map[string]bool{"LR": true, "RL": true, "TB": true, "BT": true}
 	nodeKeys = keySet("id", "title", "text", "kind", "group", "icon", "shape", "width", "step", "fields", "live", "cols",
-		"rows", "x", "y", "image")
+		"rows", "x", "y", "image", "who")
 	liveKeys  = keySet("cmd", "url", "every", "path", "label")
-	groupKeys = keySet("id", "label", "title", "kind", "direction", "parent", "nodes", "collapsed")
+	groupKeys = keySet("id", "label", "title", "kind", "direction", "parent", "nodes", "collapsed", "band", "counts")
 	stepKeys  = keySet("title", "show", "hide")
 	cellKeys  = keySet("text", "score")
 	axisKeys  = keySet("label", "low", "high")
@@ -300,6 +300,11 @@ func buildNode(id string, n *yaml.Node) Node {
 		fail("node %s: fields or cols/rows, not both", node.ID)
 	}
 
+	node.Who = buildWho(get(n, "who"), what)
+	if node.Who != nil && (node.Fields != nil || node.Rows != nil) {
+		fail("node %s: who is for a card, not a table", node.ID)
+	}
+
 	node.X, node.Y = text(get(n, "x"), what+" x"), text(get(n, "y"), what+" y")
 	node.ImagePath = imagePath(&node, text(get(n, "image"), what+" image"))
 
@@ -531,6 +536,29 @@ func buildTerms(n *yaml.Node) []Term {
 	return out
 }
 
+// buildWho reads a card's doers: a list of {agent: name} and {person: name} (`[agent: crm, person: Anna]` in flow).
+func buildWho(n *yaml.Node, what string) []Chip {
+	var out []Chip
+
+	for _, item := range list(n, what+" who") {
+		item = deref(item)
+		if item.Kind != yaml.MappingNode || len(item.Content) != 2 {
+			fail("%s who: each item is {agent: name} or {person: name}", what)
+		}
+
+		k := text(item.Content[0], what+" who")
+		if k != "agent" && k != "person" {
+			fail("%s who: \"%s\" is neither agent nor person", what, k)
+		}
+
+		if name := strings.TrimSpace(text(item.Content[1], what+" who "+k)); name != "" {
+			out = append(out, Chip{Kind: k, Name: name})
+		}
+	}
+
+	return out
+}
+
 // buildGroup reads a group and the ids its `nodes:` list claims.
 func buildGroup(id string, n *yaml.Node) (Group, []string) {
 	g := Group{ID: id, Label: id}
@@ -562,6 +590,15 @@ func buildGroup(id string, n *yaml.Node) (Group, []string) {
 	g.Kind = textPtr(get(n, "kind"), what+" kind")
 	g.Parent = textPtr(get(n, "parent"), what+" parent")
 	g.Collapsed = flag(get(n, "collapsed"), what+" collapsed")
+	g.Counts = flag(get(n, "counts"), what+" counts")
+
+	switch g.Band = text(get(n, "band"), what+" band"); {
+	case g.Band == "":
+	case g.Band != "top" && g.Band != "bottom":
+		fail("%s: band is top or bottom, not \"%s\"", what, g.Band)
+	case g.Parent != nil:
+		fail("%s: only a top-level group can be a band", what)
+	}
 
 	if d := text(get(n, "direction"), what+" direction"); dirs[d] {
 		g.Direction = &d
@@ -721,7 +758,7 @@ func build(root *yaml.Node) *Board {
 		b.Direction = d
 	}
 
-	if l := text(get(root, "layout"), "layout"); l == "lanes" || l == "matrix" || l == "radial" {
+	if l := text(get(root, "layout"), "layout"); l == "lanes" || l == "matrix" || l == "radial" || l == "columns" {
 		b.Layout = l
 	}
 
@@ -814,6 +851,10 @@ func build(root *yaml.Node) *Board {
 
 	if b.Layout == "matrix" {
 		b.Matrix = buildMatrix(root, b.Nodes)
+	}
+
+	for _, item := range list(get(root, "stages"), "stages") {
+		b.Stages = append(b.Stages, text(item, "stages"))
 	}
 
 	known := func(id string) bool { _, ok := index[id]; return ok || isGroup[id] }

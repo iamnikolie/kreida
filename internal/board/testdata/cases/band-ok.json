@@ -1,0 +1,44 @@
+{
+  "title": "",
+  "sub": "",
+  "direction": "LR",
+  "layout": "auto",
+  "style": "clean",
+  "legend": [],
+  "groups": [
+    {
+      "id": "top",
+      "label": "Top",
+      "kind": null,
+      "direction": null,
+      "parent": null,
+      "band": "top"
+    },
+    {
+      "id": "bottom",
+      "label": "Bottom",
+      "kind": null,
+      "direction": null,
+      "parent": null,
+      "band": "bottom",
+      "counts": true
+    }
+  ],
+  "nodes": [
+    {
+      "id": "a",
+      "title": "A",
+      "text": "",
+      "kind": "plain",
+      "group": "top",
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null
+    }
+  ],
+  "edges": [],
+  "steps": []
+}

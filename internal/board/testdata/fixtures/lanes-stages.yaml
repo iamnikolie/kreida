@@ -1,0 +1,9 @@
+title: Lanes with stages
+layout: lanes
+stages: [Find, Sell, Sign]
+groups: { owner: { label: Owner, counts: true }, agents: Agents }
+nodes:
+  a: { title: Target list, group: agents, step: 0, who: [agent: scout] }
+  b: { title: First emails, group: agents, step: 0, who: [agent: mailer] }
+  d: { title: Proposal, group: owner, step: 1, who: [person: Anna, agent: estimator] }
+  p1: { title: Anna, text: owner and the person who signs every contract, kind: who, group: owner, step: 1 }

@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-var kinds = map[string]bool{"src": true, "core": true, "out": true, "warn": true, "info": true, "who": true, "note": true, "p2": true, "plain": true}
+var kinds = map[string]bool{"src": true, "core": true, "out": true, "warn": true, "info": true, "who": true, "note": true, "p2": true, "gap": true, "plain": true}
 
 var dirMap = map[string]string{"TD": "TB", "TB": "TB", "LR": "LR", "RL": "RL", "BT": "BT"}
 

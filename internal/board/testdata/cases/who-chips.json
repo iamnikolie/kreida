@@ -1,0 +1,59 @@
+{
+  "title": "Tags",
+  "sub": "",
+  "direction": "LR",
+  "layout": "auto",
+  "style": "clean",
+  "legend": [],
+  "groups": [],
+  "nodes": [
+    {
+      "id": "a",
+      "title": "Block",
+      "text": "",
+      "kind": "plain",
+      "group": null,
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null,
+      "who": [
+        {
+          "kind": "agent",
+          "name": "crm"
+        },
+        {
+          "kind": "person",
+          "name": "Anna K"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "title": "Block list form",
+      "text": "",
+      "kind": "plain",
+      "group": null,
+      "icon": null,
+      "shape": null,
+      "width": null,
+      "step": null,
+      "fields": null,
+      "live": null,
+      "who": [
+        {
+          "kind": "agent",
+          "name": "mailer"
+        },
+        {
+          "kind": "person",
+          "name": "Boris"
+        }
+      ]
+    }
+  ],
+  "edges": [],
+  "steps": []
+}
