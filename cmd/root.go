@@ -126,7 +126,7 @@ func NewRoot(a *App) *cobra.Command {
 
 	for _, add := range []func(*App) *cobra.Command{
 		newUpCmd, newDownCmd, newOpenCmd, newLsCmd, newNewCmd, newTemplatesCmd, newSetCmd, newCatCmd, newPathCmd,
-		newUndoCmd, newHistoryCmd, newExportCmd, newImportCmd, newPngCmd, newResetCmd, newRmCmd, newURLCmd,
+		newUndoCmd, newHistoryCmd, newExportCmd, newImportCmd, newPngCmd, newPdfCmd, newResetCmd, newRmCmd, newURLCmd,
 		newShareCmd, newUnshareCmd, newSharesCmd, newLiveCmd, newPublishCmd, newUnpublishCmd, newPublishedCmd, newCloudCmd,
 		newInboxCmd, newResolveCmd, newSkillCmd, newServeCmd,
 	} {

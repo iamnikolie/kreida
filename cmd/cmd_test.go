@@ -113,7 +113,7 @@ func TestHelpIsTheSameForNoArgsHelpAndFlags(t *testing.T) {
 	assert.Equal(t, help, e.ok("", "-h"))
 	assert.Equal(t, help, e.ok("", "--help"))
 
-	for _, c := range []string{"up", "open", "ls", "new", "templates", "set", "cat", "path", "undo", "history", "export", "import", "png", "reset", "rm", "url", "share", "unshare", "shares", "live", "inbox", "resolve", "down", "skill"} {
+	for _, c := range []string{"up", "open", "ls", "new", "templates", "set", "cat", "path", "undo", "history", "export", "import", "png", "pdf", "reset", "rm", "url", "share", "unshare", "shares", "live", "inbox", "resolve", "down", "skill"} {
 		assert.Contains(t, help, "kreida "+c, c)
 	}
 

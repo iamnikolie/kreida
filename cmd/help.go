@@ -26,6 +26,7 @@ func (a *App) helpText() string {
   kreida export <name> --mermaid [-o f]   Mermaid flowchart (stdout without -o)
   kreida import <name> [file|-] Mermaid flowchart/graph or sequenceDiagram -> board [--force replaces]
   kreida png <name> [-o file]   render to PNG (headless Chrome)  [--theme light|dark] [--step N]
+  kreida pdf <name> [-o file]   presentation steps to one PDF, a page each (headless Chrome)  [--theme light|dark]
   kreida reset <name>           drop manual node positions (back to auto layout)
   kreida rm <name>              delete a board
   kreida url <name>             print board URL

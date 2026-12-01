@@ -18,6 +18,7 @@ kreida png workflow -o /tmp/s.png        # look at your result (Read the PNG) be
 kreida cat workflow                      # current YAML — the human may have edited text or dragged cards
 kreida undo workflow                     # step back (every saved version is kept: kreida history)
 kreida export workflow -o workflow.html    # one read-only HTML file to send to a client or host
+kreida pdf workflow -o deck.pdf          # the board's steps: as a deck, one 1440x900 pt page per step
 kreida share workflow                    # read-only live link for a client: /s/<token> (this machine)
 kreida inbox workflow                    # notes the user left on the board for you (--json)
 kreida resolve workflow n1           # close notes once you acted on them
@@ -164,6 +165,9 @@ Steps (a story told on a call — "now" → "with the assistant"): `steps:` list
 reveals. A step is `{ title, show: [ids], hide: [ids] }` or just `a, b` (show). Ids are nodes or groups (a group
 covers its cards). Anything some step shows starts hidden; items no step mentions stay visible the whole time
 (shared context — the client, the inbox). Check each step: `kreida png <name> --step 2`.
+`kreida pdf <name> [-o file] [--theme dark]` hands the story over as a deck: one PDF, a page per step in order, each the
+same 1440x900 pt page holding that step's 1920x1200 picture (the text is a picture, not selectable). It needs a
+`steps:` list (a board without one is refused, no file written) and the Chrome that `kreida png` uses.
 
 ```yaml
 groups: { now: Сейчас, assist: С ассистентом }
