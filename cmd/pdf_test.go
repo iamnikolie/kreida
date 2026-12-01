@@ -59,8 +59,14 @@ func TestBinaryWritesAPdfPageForEachStep(t *testing.T) {
 	script := "#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in --screenshot=*) cp '" + dir + "/shot.png' \"${a#--screenshot=}\";; http*) echo \"$a\" >> '" + dir + "/urls';; esac; done\n"
 	require.NoError(t, os.WriteFile(chrome, []byte(script), 0o755))
 
+	// umask "" leaves the test's own; a run under a umask goes through sh, which sets it before kreida starts
+	umask := ""
 	kreida := func(stdin string, args ...string) (string, error) {
 		c := exec.Command(exe, args...)
+		if umask != "" {
+			c = exec.Command("/bin/sh", append([]string{"-c", "umask " + umask + " && exec \"$0\" \"$@\"", exe}, args...)...)
+		}
+
 		c.Env = append(os.Environ(), "KREIDA_HOME="+home, "KREIDA_DIR=", fmt.Sprintf("KREIDA_PORT=%d", port), "KREIDA_LAN=", "KREIDA_CHROME="+chrome)
 		c.Stdin = strings.NewReader(stdin)
 		out, err := c.CombinedOutput()
@@ -92,4 +98,29 @@ func TestBinaryWritesAPdfPageForEachStep(t *testing.T) {
 	left, err := filepath.Glob(filepath.Join(dir, ".kreida-*"))
 	require.NoError(t, err)
 	assert.Empty(t, left, "no temp file next to the PDF")
+
+	mode := func(f string) os.FileMode {
+		st, err := os.Stat(f)
+		require.NoError(t, err)
+
+		return st.Mode().Perm()
+	}
+
+	// a new PDF takes the umask, as a PNG does
+	umask = "077"
+	private := filepath.Join(dir, "private.pdf")
+	got, err = kreida("", "pdf", "deck", "-o", private)
+	require.NoError(t, err, got)
+	assert.Equal(t, os.FileMode(0o600), mode(private))
+
+	umask = "022"
+	open := filepath.Join(dir, "open.pdf")
+	got, err = kreida("", "pdf", "deck", "-o", open)
+	require.NoError(t, err, got)
+	assert.Equal(t, os.FileMode(0o644), mode(open))
+
+	// writing over a private PDF keeps it private
+	got, err = kreida("", "pdf", "deck", "-o", private)
+	require.NoError(t, err, got)
+	assert.Equal(t, os.FileMode(0o600), mode(private))
 }

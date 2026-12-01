@@ -22,7 +22,7 @@ const (
 )
 
 // PDF opens each page address in headless Chrome, shoots it as PNG does, and writes the pictures as the pages of one
-// PDF, in order. The file appears only when every page is drawn.
+// PDF, in order. The file is written only when every page is drawn.
 func PDF(chrome string, pageURLs []string, out string) error {
 	tmp, err := os.MkdirTemp("", "kreida-pdf-")
 	if err != nil {
@@ -47,31 +47,17 @@ func PDF(chrome string, pageURLs []string, out string) error {
 		pages = append(pages, b)
 	}
 
-	f, err := os.CreateTemp(filepath.Dir(out), ".kreida-*.pdf")
-	if err != nil {
-		return fmt.Errorf("render.PDF: %w", err)
-	}
-
-	defer os.Remove(f.Name())
-
-	if err := WritePDF(f, pages); err != nil {
-		f.Close()
-
+	var doc bytes.Buffer
+	if err := WritePDF(&doc, pages); err != nil {
 		return err
 	}
 
-	// a temp file is private; the PDF is an ordinary file, as a PNG is
-	if err := f.Chmod(0o644); err != nil {
-		f.Close()
-
+	// written as a PNG is: a new file takes the umask, an existing one keeps its mode
+	if err := os.WriteFile(out, doc.Bytes(), 0o666); err != nil {
 		return fmt.Errorf("render.PDF: %w", err)
 	}
 
-	if err := f.Close(); err != nil {
-		return fmt.Errorf("render.PDF: %w", err)
-	}
-
-	return os.Rename(f.Name(), out)
+	return nil
 }
 
 // WritePDF writes PNG pictures as a PDF, one picture filling each PageWidth x PageHeight page. A picture is stored as
