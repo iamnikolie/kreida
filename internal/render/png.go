@@ -55,41 +55,8 @@ func PNG(chrome, pageURL, out string) error {
 // shoot runs headless Chrome on a page with the window flags and waits for its screenshot, at most 30 s and not past
 // ctx.
 func shoot(ctx context.Context, chrome, pageURL, out string, window ...string) error {
-	profile, err := os.MkdirTemp("", "kreida-chrome-")
-	if err != nil {
-		return fmt.Errorf("render.PNG: %w", err)
-	}
-
-	defer os.RemoveAll(profile)
-
-	run, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-
-	args := append([]string{"--headless=new", "--disable-gpu", "--hide-scrollbars"}, window...)
-	args = append(args, "--virtual-time-budget=8000", "--timeout=15000", "--user-data-dir="+profile, "--screenshot="+out, pageURL)
-
-	cmd := exec.CommandContext(run, chrome, args...)
-	// a helper process of a killed Chrome may keep stderr open
-	cmd.WaitDelay = 2 * time.Second
-
-	var stderr bytes.Buffer
-
-	cmd.Stderr = &stderr
-
-	if err := cmd.Run(); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-
-		if run.Err() != nil {
-			return errors.New("chrome did not finish in 30 s")
-		}
-
-		if msg := strings.TrimSpace(stderr.String()); msg != "" {
-			return errors.New(msg)
-		}
-
-		return fmt.Errorf("render.PNG: %w", err)
+	if _, err := headless(ctx, chrome, 8000, append(window, "--screenshot="+out, pageURL)...); err != nil {
+		return err
 	}
 
 	if st, err := os.Stat(out); err != nil || st.Size() == 0 {
@@ -97,4 +64,47 @@ func shoot(ctx context.Context, chrome, pageURL, out string, window ...string) e
 	}
 
 	return nil
+}
+
+// headless runs Chrome once, headless with a throwaway profile, with the page's virtual time budget in ms and the flags
+// given, and returns what it printed. It takes at most 30 s and never runs past ctx.
+func headless(ctx context.Context, chrome string, budget int, flags ...string) ([]byte, error) {
+	profile, err := os.MkdirTemp("", "kreida-chrome-")
+	if err != nil {
+		return nil, fmt.Errorf("render.PNG: %w", err)
+	}
+
+	defer os.RemoveAll(profile)
+
+	run, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	args := []string{"--headless=new", "--disable-gpu", "--hide-scrollbars", fmt.Sprintf("--virtual-time-budget=%d", budget),
+		"--timeout=15000", "--user-data-dir=" + profile}
+
+	cmd := exec.CommandContext(run, chrome, append(args, flags...)...)
+	// a helper process of a killed Chrome may keep stderr open
+	cmd.WaitDelay = 2 * time.Second
+
+	var stdout, stderr bytes.Buffer
+
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+
+		if run.Err() != nil {
+			return nil, errors.New("chrome did not finish in 30 s")
+		}
+
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			return nil, errors.New(msg)
+		}
+
+		return nil, fmt.Errorf("render.PNG: %w", err)
+	}
+
+	return stdout.Bytes(), nil
 }

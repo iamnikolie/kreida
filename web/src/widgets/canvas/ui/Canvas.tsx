@@ -4,6 +4,7 @@ import { MatrixFrame, StageHead, Zone } from '@entities/group';
 import { Routed } from '@entities/edge';
 import type { BoardResp } from '@entities/board';
 import { EditableCard } from '@features/edit-card';
+import { useFitCheck } from '@features/fit-check';
 import { useOpenStep, useStepFit } from '@features/fit-view';
 import { useLiveValues } from '@features/live-poll';
 import { useMoveCard } from '@features/move-card';
@@ -60,6 +61,7 @@ export function Canvas({ resp, name, theme, sketch, presentation, minimap, folds
     let id = requestAnimationFrame(function tick() { id = requestAnimationFrame(tick); });
     return () => cancelAnimationFrame(id);
   }, [capture, measured, fitStep, graph.nodes]);
+  useFitCheck(resp?.board, graph.nodes.length, presentation.goTo); // ?check: kreida check measures every card
   const live = useLiveValues(name, resp?.board);
   const onNodeDragStop = useMoveCard(name, graph.pos);
 
