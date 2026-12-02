@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/iamnikolie/kreida/internal/board"
+	"github.com/iamnikolie/kreida/internal/boardlock"
 	"github.com/iamnikolie/kreida/internal/history"
 	"github.com/iamnikolie/kreida/internal/images"
 	"github.com/iamnikolie/kreida/internal/notes"
@@ -152,6 +153,15 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request, parts []string) {
 	if sub == "" && r.Method == http.MethodPost {
 		s.editMu.Lock()
 		defer s.editMu.Unlock()
+
+		unlock, err := boardlock.Lock(p.Home, name)
+		if err != nil {
+			errJSON(w, http.StatusInternalServerError, err)
+
+			return
+		}
+
+		defer unlock()
 
 		if exists(file) {
 			writeJSON(w, http.StatusConflict, map[string]string{"error": "board " + name + " exists"})
@@ -428,9 +438,17 @@ func (s *Server) hasNode(name, id string) error {
 	return fmt.Errorf("no card or group %s on this board", id)
 }
 
-// rewrite edits a board file with fn and writes the result back if it still parses as a board.
+// rewrite edits a board file with fn and writes the result back if it still parses as a board, all under the board's
+// lock, so a kreida set or card from the shell cannot land between the read and the write.
 func (s *Server) rewrite(name string, fn func(text string) (string, error)) error {
 	file := s.cfg.Paths.BoardFile(name)
+
+	unlock, err := boardlock.Lock(s.cfg.Paths.Home, name)
+	if err != nil {
+		return err
+	}
+
+	defer unlock()
 
 	text, err := os.ReadFile(file)
 	if err != nil {

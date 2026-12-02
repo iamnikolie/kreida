@@ -5,11 +5,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
-	"syscall"
 
 	"github.com/iamnikolie/kreida/internal/board"
+	"github.com/iamnikolie/kreida/internal/boardlock"
 	"github.com/spf13/cobra"
 )
 
@@ -70,8 +69,9 @@ func runCard(a *App, name, id string) error {
 		return fmt.Errorf("no card YAML on stdin (to print the card, give it none: kreida card %s %s </dev/null)", name, id)
 	}
 
-	// read, replace and write under the board's lock, so two card edits at once both land
-	unlock, err := lockBoard(rt, name)
+	// read, replace and write under the board's lock, which every kreida writer of the board takes (set, undo, the
+	// page), so no edit lands between the read and the write
+	unlock, err := boardlock.Lock(rt.paths.Home, name)
 	if err != nil {
 		return err
 	}
@@ -94,13 +94,13 @@ func runCard(a *App, name, id string) error {
 		return nil
 	}
 
-	// a writer that takes no lock (the page, kreida set) may have saved the board meanwhile: that edit wins
+	// an editor outside kreida takes no lock: a save it made meanwhile wins
 	if now, err := os.ReadFile(f); err != nil || string(now) != string(text) {
 		return fmt.Errorf("board %s changed while the card was replaced; nothing written, run it again", name)
 	}
 
 	// save, not write: every byte outside the card stays, a missing last line break too
-	if err := rt.save(name, out); err != nil {
+	if err := rt.saveLocked(name, out); err != nil {
 		return err
 	}
 
@@ -120,29 +120,4 @@ func (a *App) stdinGiven() bool {
 	st, err := f.Stat()
 
 	return err == nil && st.Mode()&os.ModeCharDevice == 0
-}
-
-// lockBoard takes the board's lock for card edits (an advisory lock on a file under the kreida home, away from the
-// watched boards directory) and returns its release.
-func lockBoard(rt session, name string) (func(), error) {
-	dir := filepath.Join(rt.paths.Home, "locks")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, err
-	}
-
-	f, err := os.OpenFile(filepath.Join(dir, name+".lock"), os.O_CREATE|os.O_RDWR, 0o644)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
-		f.Close()
-
-		return nil, fmt.Errorf("lock board %s: %w", name, err)
-	}
-
-	return func() {
-		_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
-		f.Close()
-	}, nil
 }

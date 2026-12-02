@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iamnikolie/kreida/internal/boardlock"
 	"github.com/iamnikolie/kreida/internal/paths"
 )
 
@@ -145,8 +146,16 @@ func (s Store) List(name string) ([]Version, error) {
 }
 
 // Undo restores the version before the latest and drops the latest, so repeated undo keeps walking back. The current
-// text is saved first, so nothing typed since the last version is lost.
+// text is saved first, so nothing typed since the last version is lost. It runs under the board's lock, like every
+// writer of a board file.
 func (s Store) Undo(name string) error {
+	unlock, err := boardlock.Lock(s.Paths.Home, name)
+	if err != nil {
+		return err
+	}
+
+	defer unlock()
+
 	if _, err := s.Snapshot(name); err != nil {
 		return err
 	}

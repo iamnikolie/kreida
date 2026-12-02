@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/iamnikolie/kreida/internal/board"
+	"github.com/iamnikolie/kreida/internal/boardlock"
 	"github.com/iamnikolie/kreida/internal/history"
 	"github.com/iamnikolie/kreida/internal/images"
 	"github.com/iamnikolie/kreida/internal/paths"
@@ -96,9 +97,26 @@ func (rt session) write(name, text string) error {
 	return rt.save(name, text)
 }
 
-// save validates board text and saves it as the board's file byte for byte. The text before and after goes into the
-// history (the server does the same when it runs), which also drops the dragged positions the change displaces.
+// save validates board text and saves it as the board's file byte for byte, under the board's lock. The text before
+// and after goes into the history (the server does the same when it runs), which also drops the dragged positions the
+// change displaces.
 func (rt session) save(name, text string) error {
+	if _, err := rt.boardFile(name); err != nil {
+		return err
+	}
+
+	unlock, err := boardlock.Lock(rt.paths.Home, name)
+	if err != nil {
+		return err
+	}
+
+	defer unlock()
+
+	return rt.saveLocked(name, text)
+}
+
+// saveLocked is save for a caller that already holds the board's lock.
+func (rt session) saveLocked(name, text string) error {
 	if _, err := board.Parse(text); err != nil {
 		return fmt.Errorf("invalid board: %s", err)
 	}
