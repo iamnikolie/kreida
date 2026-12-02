@@ -129,6 +129,40 @@ func TestInboxJSONIsAnArrayOfNotesWithTheirBoard(t *testing.T) {
 	assert.Equal(t, "2026-10-30T11:15:00Z", all[1]["resolved"])
 }
 
+func TestInboxNamesTheStepANoteWasLeftOn(t *testing.T) {
+	e := newEnv(t)
+	e.ok("title: Demo\nnodes: { c3: C, d4: D }\n", "set", "demo")
+
+	p := paths.Paths{Home: e.home, Dir: e.dir}
+	_, err := notes.AddOnStep(p, "demo", "c3", "Shorter title", 2, at1)
+	require.NoError(t, err)
+	e.note("demo", "d4", "No step here", at2)
+	_, err = notes.AddOnStep(p, "demo", "", "Too much on this slide", 3, at3)
+	require.NoError(t, err)
+	e.note("demo", "", "Whole board, no step", at3.Add(time.Minute))
+
+	want := "demo n1 on c3 · step 2 · you · " + when(at1) + "\n  Shorter title\n\n" +
+		"demo n2 on d4 · you · " + when(at2) + "\n  No step here\n\n" +
+		"demo n3 on board · step 3 · you · " + when(at3) + "\n  Too much on this slide\n\n" +
+		"demo n4 on board · you · " + when(at3.Add(time.Minute)) + "\n  Whole board, no step\n\n"
+	assert.Equal(t, want, e.ok("", "inbox", "demo"))
+	assert.Equal(t, want, e.ok("", "inbox"), "no name: every board")
+
+	raw := e.ok("", "inbox", "demo", "--json")
+	got := jsonList(t, raw)
+	require.Len(t, got, 4)
+	assert.Equal(t, map[string]any{"id": "n1", "board": "demo", "node": "c3", "text": "Shorter title", "author": "",
+		"created": "2026-10-30T09:15:00Z", "step": float64(2)}, got[0])
+	assert.Contains(t, raw, `"step": 2`)
+	assert.Equal(t, float64(3), got[2]["step"])
+
+	for _, i := range []int{1, 3} {
+		assert.NotContains(t, got[i], "step", "a note without a step has no step key")
+	}
+
+	assert.Equal(t, 2, strings.Count(raw, `"step"`))
+}
+
 func jsonList(t *testing.T, out string) []map[string]any {
 	t.Helper()
 

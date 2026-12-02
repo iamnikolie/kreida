@@ -135,8 +135,9 @@ func created(n notes.Note) time.Time {
 // oneLine is a stranger's word for a header: no control characters, no line break.
 func oneLine(s string) string { return strings.Join(strings.Fields(notes.Plain(s)), " ") }
 
-// printNote writes one note as a block: a header line, the text indented by two spaces, a blank line. The text is
-// printed as it is and every line of it is indented, so no text can pass for a header of its own.
+// printNote writes one note as a block: a header line (with the step, for a note left while presenting), the text
+// indented by two spaces, a blank line. The text is printed as it is and every line of it is indented, so no text can
+// pass for a header of its own.
 func printNote(a *App, n notes.Note) {
 	node, author := oneLine(n.Node), oneLine(n.Author)
 	if node == "" {
@@ -145,6 +146,11 @@ func printNote(a *App, n notes.Note) {
 
 	if author == "" {
 		author = "you"
+	}
+
+	// a note written while presenting names the step it was left on
+	if n.Step > 0 {
+		node += fmt.Sprintf(" · step %d", n.Step)
 	}
 
 	header := fmt.Sprintf("%s %s on %s · %s · %s", oneLine(n.Board), oneLine(n.ID), node, author, stamp(n.Created))

@@ -168,8 +168,9 @@ Notes from the human (inbox): the user right-clicks a card (or the empty board) 
 writes what to change. `kreida inbox [name]`
 prints the open ones, one block each (board, id, card, author, time, then the text; `--json` for scripts, `--all` adds
 the closed). Read it before you redraw a board the user has been commenting on, act on each note, then
-`kreida resolve <name> <id>…`. Unresolved notes stay in the inbox. Notes live in
-`<name>.notes.json` beside the board and are visible in the editor.
+`kreida resolve <name> <id>…`. A note left while presenting names its step too (`on c3 · step 2`, `step` in `--json`):
+look at that step (`kreida png <name> --step 2`) before you change the card. Unresolved notes stay in the inbox.
+Notes live in `<name>.notes.json` beside the board and are visible in the editor.
 
 Steps (a story told on a call — "now" → "with the assistant"): `steps:` lists what each →
 reveals. A step is `{ title, show: [ids], hide: [ids] }` or just `a, b` (show). Ids are nodes or groups (a group
