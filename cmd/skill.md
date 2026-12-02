@@ -23,6 +23,7 @@ kreida check workflow                    # clipped text, a missing picture, a st
 kreida share workflow                    # read-only live link for a client: /s/<token> (this machine)
 kreida inbox workflow                    # notes the user left on the board for you (--json)
 kreida resolve workflow n1           # close notes once you acted on them
+kreida card workflow c3 </dev/null       # one card's YAML; with YAML on stdin, replaces only that card
 kreida import flow < diagram.mmd       # Mermaid flowchart/graph or sequenceDiagram -> board (--force replaces)
 kreida export workflow --mermaid         # board -> Mermaid flowchart (for docs, GitLab, Notion)
 kreida new call --template before-after "Сейчас и с ассистентом"   # typed starters: kreida templates
@@ -171,6 +172,17 @@ the closed). Read it before you redraw a board the user has been commenting on, 
 `kreida resolve <name> <id>…`. A note left while presenting names its step too (`on c3 · step 2`, `step` in `--json`):
 look at that step (`kreida png <name> --step 2`) before you change the card. Unresolved notes stay in the inbox.
 Notes live in `<name>.notes.json` beside the board and are visible in the editor.
+
+A note on one card: change that card only, so the human's edits elsewhere stay. `kreida card <name> <id>` prints the
+card as written in the file; edit it and pipe it back. Every byte outside the card stays; the card keeps its id; the
+board is validated as `set` does (history, undo and the live page as well). Refused with one line and no write: an
+unknown id, a changed id, an invalid card, empty stdin. Printing needs no stdin, so give it `</dev/null` in a script.
+
+```sh
+kreida inbox workflow                                   # demo n4 on c3 · step 2 · you · …  "shorter title"
+kreida card workflow c3 </dev/null > /tmp/c3.yaml      # edit /tmp/c3.yaml, then:
+kreida card workflow c3 < /tmp/c3.yaml && kreida resolve workflow n4
+```
 
 Steps (a story told on a call — "now" → "with the assistant"): `steps:` lists what each →
 reveals. A step is `{ title, show: [ids], hide: [ids] }` or just `a, b` (show). Ids are nodes or groups (a group

@@ -18,6 +18,7 @@ func (a *App) helpText() string {
   kreida new <name> [title]     create a board from a template  [--template flow|lanes|sequence|mindmap|matrix|compare|schema|before-after]
   kreida templates              list templates
   kreida set <name> [file|-]    replace board YAML (validated); stdin when no file
+  kreida card <name> <id>       print one card's YAML; with YAML on stdin, replace only that card (validated)
   kreida cat <name>             print board YAML
   kreida path <name>            print board file path (edit it directly — UI updates live)
   kreida undo <name>            step back one version (every saved version is kept)
