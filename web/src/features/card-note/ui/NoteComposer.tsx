@@ -1,10 +1,10 @@
 import { useState, type KeyboardEvent } from 'react';
 import { formatDateTime, pageLocale, t, useHotkeys, useMode } from '@shared/lib';
-import type { Notes } from '../model/useNotes';
+import type { NoteDraft, Notes } from '../model/useNotes';
 import './note-composer.css';
 
-/** Where the composer opens and what about: a card's id and title ('' for the whole board). */
-export interface NoteTarget { node: string; label?: string; x: number; y: number }
+/** Where the composer opens and what about: a card's id and title ('' for the whole board), and the step it was opened on. */
+export interface NoteTarget extends NoteDraft { label?: string; x: number; y: number }
 
 const W = 320;
 
@@ -25,7 +25,7 @@ export function NoteComposer({ notes, target, onClose, onSent }: { notes: Notes;
   const send = async () => {
     if (!text.trim() || busy) return;
     setBusy(true);
-    const err = await notes.add(target.node, text.trim()).catch(() => '');
+    const err = await notes.add(target, text.trim()).catch(() => '');
     setBusy(false);
     if (err == null) { onSent(t('note.sent')); onClose(); } else onSent(err || t('note.failed'));
   };

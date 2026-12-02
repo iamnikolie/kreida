@@ -45,14 +45,15 @@ export function BoardPage() {
   const undo = useUndo(name, toast);
   const lock = useViewLock();
   const folds = useFolds(name, board);
-  const notes = useNotes(name, resp, noteStep(presentation.on, presentation.step));
+  const notes = useNotes(name, resp);
+  const step = noteStep(presentation.on, presentation.step); // a draft keeps the step it is opened on
   const [note, setNote] = useState<NoteTarget | null>(null);
   const lang = useMemo(() => (board ? boardLang(board) : null), [board]);
   const glossary = useMemo(() => compileGlossary(board?.terms ?? []), [board?.terms]);
   const actions = useMemo<BoardActions>(() => ({
     fold: folds.depth ? folds.toggle : undefined,
-    note: notes.can ? (node, at) => setNote({ node, label: board?.nodes.find(n => n.id === node)?.title ?? board?.groups.find(g => g.id === node)?.label, ...at }) : undefined,
-  }), [folds.depth, folds.toggle, notes.can, board]);
+    note: notes.can ? (node, at) => setNote({ node, step, label: board?.nodes.find(n => n.id === node)?.title ?? board?.groups.find(g => g.id === node)?.label, ...at }) : undefined,
+  }), [folds.depth, folds.toggle, notes.can, board, step]);
   // badges: a folded tile carries the open questions and notes of the cards inside it
   const marks = useMemo(() => {
     const asks = new Map<string, number>();
@@ -61,7 +62,7 @@ export function BoardPage() {
     return { asks: rollUp(asks, into), notes: rollUp(notes.open, into) };
   }, [board, folds.folds, notes.open]);
   const questions = board?.questions?.length ? <Questions items={board.questions} /> : null;
-  const boardNote = notes.can ? (at: { x: number; y: number }) => setNote({ node: '', ...at }) : undefined;
+  const boardNote = notes.can ? (at: { x: number; y: number }) => setNote({ node: '', step, ...at }) : undefined;
   // what a fit needs to know: how tall the phone's title bar is, whether there are steps to walk, and what is laid over the
   // canvas (a client's desktop frames the board between the head and legend above and the steps bar below)
   const [headRef, head] = useEdges(), [sideRef, side] = useEdges(), [barRef, bar] = useEdges();
