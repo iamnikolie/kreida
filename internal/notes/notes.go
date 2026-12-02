@@ -24,14 +24,16 @@ import (
 const MaxLen = 2000
 
 // Note is one note. Created and Resolved are RFC 3339; Resolved is empty while the note is open. Author is empty for
-// a note written on this machine; the cloud sets it on a comment. Board is set only where notes of several boards are
-// listed together; the file does not keep it.
+// a note written on this machine; the cloud sets it on a comment. Step is the presentation step the page showed when
+// the note was written (first step 1, as the page numbers it), 0 and left out of the file for a note written outside
+// a presentation. Board is set only where notes of several boards are listed together; the file does not keep it.
 type Note struct {
 	ID       string `json:"id"`
 	Node     string `json:"node"`
 	Text     string `json:"text"`
 	Author   string `json:"author"`
 	Created  string `json:"created"`
+	Step     int    `json:"step,omitempty"`
 	Resolved string `json:"resolved,omitempty"`
 	Board    string `json:"board,omitempty"`
 }
@@ -169,6 +171,16 @@ func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 // Add writes a new open note on a card or group (node) of the board, or on the whole board (node ""). The text is
 // cleaned first (see Clean); the stored text is the cleaned one. The caller checks that node exists.
 func Add(p paths.Paths, board, node, text string, now time.Time) (Note, error) {
+	return AddOnStep(p, board, node, text, 0, now)
+}
+
+// AddOnStep is Add for a note written while a presentation showed step (1-based); step 0 is no step. A negative step
+// is refused.
+func AddOnStep(p paths.Paths, board, node, text string, step int, now time.Time) (Note, error) {
+	if step < 0 {
+		return Note{}, fmt.Errorf("bad step %d: a step is a whole number from 1", step)
+	}
+
 	text, err := Clean(text)
 	if err != nil {
 		return Note{}, err
@@ -182,7 +194,7 @@ func Add(p paths.Paths, board, node, text string, now time.Time) (Note, error) {
 		return Note{}, err
 	}
 
-	n := Note{ID: "n" + strconv.Itoa(f.Next), Node: node, Text: text, Created: stamp(now)}
+	n := Note{ID: "n" + strconv.Itoa(f.Next), Node: node, Text: text, Created: stamp(now), Step: step}
 
 	f.Next++
 	f.Notes = append(f.Notes, n)

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Panel } from '@xyflow/react';
-import { NoteComposer, useNotes, type NoteTarget } from '@features/card-note';
+import { NoteComposer, noteStep, useNotes, type NoteTarget } from '@features/card-note';
 import { FitContext, useFitView } from '@features/fit-view';
 import { useFolds } from '@features/fold-groups';
 import { usePlay, usePresentation } from '@features/present';
@@ -45,7 +45,7 @@ export function BoardPage() {
   const undo = useUndo(name, toast);
   const lock = useViewLock();
   const folds = useFolds(name, board);
-  const notes = useNotes(name, resp);
+  const notes = useNotes(name, resp, noteStep(presentation.on, presentation.step));
   const [note, setNote] = useState<NoteTarget | null>(null);
   const lang = useMemo(() => (board ? boardLang(board) : null), [board]);
   const glossary = useMemo(() => compileGlossary(board?.terms ?? []), [board?.terms]);

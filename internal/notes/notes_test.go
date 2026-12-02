@@ -234,3 +234,61 @@ func TestANextBehindTheNotesIsRepaired(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "n8", n.ID, "an id already in the file is never handed out again")
 }
+
+func TestAStepIsKeptAndAnOlderFileReadsAsBeforeWithoutAWrite(t *testing.T) {
+	p := scratch(t)
+	require.NoError(t, os.MkdirAll(p.Dir, 0o755))
+
+	// a file written before notes had a step
+	old := `{
+  "next": 5,
+  "notes": [
+    {"id": "n3", "node": "b", "text": "Second", "author": "", "created": "2026-10-30T09:20:00Z"},
+    {"id": "n1", "node": "a", "text": "First", "author": "", "created": "2026-10-30T09:15:00Z", "resolved": "2026-10-30T10:00:00Z"},
+    {"id": "n4", "node": "", "text": "Board", "author": "", "created": "2026-10-30T09:30:00Z"}
+  ]
+}
+`
+	require.NoError(t, os.WriteFile(p.NotesFile("b"), []byte(old), 0o644))
+
+	then := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	require.NoError(t, os.Chtimes(p.NotesFile("b"), then, then))
+
+	all, err := notes.List(p, "b", true)
+	require.NoError(t, err)
+	assert.Equal(t, []notes.Note{
+		{ID: "n3", Node: "b", Text: "Second", Created: "2026-10-30T09:20:00Z"},
+		{ID: "n1", Node: "a", Text: "First", Created: "2026-10-30T09:15:00Z", Resolved: "2026-10-30T10:00:00Z"},
+		{ID: "n4", Node: "", Text: "Board", Created: "2026-10-30T09:30:00Z"},
+	}, all, "same notes, same order, same ids")
+
+	got, err := os.ReadFile(p.NotesFile("b"))
+	require.NoError(t, err)
+	assert.Equal(t, old, string(got), "reading does not rewrite the file")
+
+	info, err := os.Stat(p.NotesFile("b"))
+	require.NoError(t, err)
+	assert.Equal(t, then, info.ModTime().UTC())
+
+	n, err := notes.AddOnStep(p, "b", "b", "On step two", 2, t0)
+	require.NoError(t, err)
+	assert.Equal(t, notes.Note{ID: "n5", Node: "b", Text: "On step two", Created: "2026-10-30T09:15:00Z", Step: 2}, n)
+
+	_, err = notes.AddOnStep(p, "b", "b", "x", -1, t0)
+	require.ErrorContains(t, err, "bad step -1")
+
+	raw, err := os.ReadFile(p.NotesFile("b"))
+	require.NoError(t, err)
+
+	var file struct {
+		Notes []map[string]any `json:"notes"`
+	}
+
+	require.NoError(t, json.Unmarshal(raw, &file))
+	require.Len(t, file.Notes, 4)
+	assert.InDelta(t, 2, file.Notes[3]["step"], 0)
+
+	for _, n := range file.Notes[:3] {
+		assert.NotContains(t, n, "step", "the older notes keep their shape when the file is written again")
+	}
+}

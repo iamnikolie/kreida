@@ -983,3 +983,44 @@ func TestServeOnARandomPortAndShutDownWithOpenStreams(t *testing.T) {
 		t.Fatal("shutdown did not finish while an event stream was open")
 	}
 }
+
+func TestANoteRemembersThePresentationStep(t *testing.T) {
+	h := start(t)
+	h.put("b", "nodes: { a: A, b: B }\nsteps: [a, b]\n")
+
+	r := h.do("POST", "/api/boards/b/notes", `{"node":"b","text":"Bigger","step":2}`)
+	require.Equal(t, 201, r.status, r.body)
+	assert.InDelta(t, 2, r.json(t)["step"], 0)
+	require.Equal(t, 201, h.do("POST", "/api/boards/b/notes", `{"node":"a","text":"Outside a presentation"}`).status)
+	require.Equal(t, 201, h.do("POST", "/api/boards/b/notes", `{"node":"a","text":"Null is no step","step":null}`).status)
+
+	// the file itself, not a decoded note: a note written outside a presentation has no step key at all
+	raw, err := os.ReadFile(h.paths.NotesFile("b"))
+	require.NoError(t, err)
+
+	var file struct {
+		Notes []map[string]any `json:"notes"`
+	}
+
+	require.NoError(t, json.Unmarshal(raw, &file))
+	require.Len(t, file.Notes, 3)
+	assert.InDelta(t, 2, file.Notes[0]["step"], 0)
+	assert.NotContains(t, file.Notes[1], "step")
+	assert.NotContains(t, file.Notes[2], "step")
+
+	// a step the page cannot show is refused like any malformed note, and nothing is written
+	for body, want := range map[string]string{
+		`{"node":"a","text":"hi","step":0}`:   "bad step 0: a step is a whole number from 1",
+		`{"node":"a","text":"hi","step":-3}`:  "bad step -3: a step is a whole number from 1",
+		`{"node":"a","text":"hi","step":1.5}`: "json: cannot unmarshal number 1.5 into Go struct field .step of type int",
+		`{"node":"a","text":"hi","step":"2"}`: "json: cannot unmarshal string into Go struct field .step of type int",
+	} {
+		r := h.do("POST", "/api/boards/b/notes", body)
+		assert.Equal(t, 400, r.status, body)
+		assert.JSONEq(t, `{"error":"`+want+`"}`, r.body, body)
+	}
+
+	after, err := os.ReadFile(h.paths.NotesFile("b"))
+	require.NoError(t, err)
+	assert.Equal(t, string(raw), string(after), "a refused note writes nothing")
+}

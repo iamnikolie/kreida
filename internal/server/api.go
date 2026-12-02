@@ -353,11 +353,27 @@ func (s *Server) addNote(w http.ResponseWriter, r *http.Request, name string) {
 		return
 	}
 
-	var req struct{ Node, Text string }
+	// step: the presentation step the page showed, first step 1; absent outside a presentation. A fraction or a string
+	// does not decode into an int and is refused with the rest of a malformed body.
+	var req struct {
+		Node, Text string
+		Step       *int
+	}
 	if err := json.Unmarshal(body, &req); err != nil {
 		errJSON(w, http.StatusBadRequest, err)
 
 		return
+	}
+
+	step := 0
+	if req.Step != nil {
+		if *req.Step < 1 {
+			errJSON(w, http.StatusBadRequest, fmt.Errorf("bad step %d: a step is a whole number from 1", *req.Step))
+
+			return
+		}
+
+		step = *req.Step
 	}
 
 	text, err := notes.Clean(req.Text)
@@ -375,7 +391,7 @@ func (s *Server) addNote(w http.ResponseWriter, r *http.Request, name string) {
 		}
 	}
 
-	n, err := notes.Add(s.cfg.Paths, name, req.Node, text, time.Now())
+	n, err := notes.AddOnStep(s.cfg.Paths, name, req.Node, text, step, time.Now())
 	if err != nil {
 		errJSON(w, http.StatusInternalServerError, err)
 

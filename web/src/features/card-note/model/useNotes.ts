@@ -14,12 +14,23 @@ export interface Notes {
   add(node: string, text: string): Promise<string | null>;
 }
 
+/** The step a note remembers: the presentation's current step as the page numbers it (first step 1), or none. */
+export function noteStep(presenting: boolean, step: number | null): number | undefined {
+  return presenting && step != null ? step + 1 : undefined;
+}
+
+/** What the page posts for a note: `step` only when there is one, so a note outside a presentation has no step key. */
+export function noteBody(node: string, text: string, step?: number): { node: string; text: string; step?: number } {
+  return step ? { node, text, step } : { node, text };
+}
+
 /**
  * Notes for the agent. A note never touches the board file: the server keeps it next to the board and the agent reads it
  * with `kreida inbox`. Re-read whenever the board's response changes (the server's event for a new note brings one).
- * A headless render shows none.
+ * A headless render shows none. In the editor a note written while presenting carries `step` (see noteStep); a cloud
+ * comment does not.
  */
-export function useNotes(name: string | null, resp: BoardResp | null): Notes {
+export function useNotes(name: string | null, resp: BoardResp | null, step?: number): Notes {
   const { mode, capture } = useMode();
   const api = useApi();
   const can = !capture && !!name && (mode === 'editor' || (mode === 'share' && resp?.comments === true));
@@ -37,9 +48,9 @@ export function useNotes(name: string | null, resp: BoardResp | null): Notes {
   }, [list]);
   const add = useCallback(async (node: string, text: string) => {
     if (!name) return null;
-    const err = await api.addNote(name, { node, text });
+    const err = await api.addNote(name, noteBody(node, text, mode === 'editor' ? step : undefined));
     if (err == null) setList(await api.notes(name).catch(() => list));
     return err;
-  }, [api, name, list]);
+  }, [api, name, list, mode, step]);
   return { can, list, open, add };
 }

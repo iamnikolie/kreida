@@ -25,7 +25,7 @@ export interface Api {
   /** Notes for the agent: the board's open ones in the editor, the holder's own comments on a kreida cloud link. */
   notes(key: string): Promise<Note[]>;
   /** Writes a note (the editor) or a comment (a cloud link that takes them). Resolves to the server's error text, or null. */
-  addNote(key: string, note: { node: string; text: string }): Promise<string | null>;
+  addNote(key: string, note: { node: string; text: string; step?: number }): Promise<string | null>;
 
   /** Creates a board. Resolves to the server's error text, or null when it worked. */
   create(name: string): Promise<string | null>;

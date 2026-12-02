@@ -221,6 +221,12 @@ describe('notes for the agent', () => {
     expect([url, init.method, init.headers['content-type'], JSON.parse(init.body)]).toEqual(['/api/boards/a/notes', 'POST', 'application/json', { node: 'x', text: 'hi' }]);
   });
 
+  it('editor: a note written while presenting carries its step', async () => {
+    fetchMock.mockResolvedValueOnce(reply({ ...note, step: 2 }, 201));
+    expect(await editor().addNote('a', { node: 'x', text: 'hi', step: 2 })).toBeNull();
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ node: 'x', text: 'hi', step: 2 });
+  });
+
   it('a cloud link: the holder\'s comments, and the server\'s error text when one is refused', async () => {
     fetchMock.mockResolvedValueOnce(reply([note])).mockResolvedValueOnce(reply({ error: 'слишком часто' }, 429));
     const api = createApi(detectMode({ pathname: '/b/tok-0123456789abcdef', search: '' }, {}));

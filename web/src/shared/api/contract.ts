@@ -64,7 +64,7 @@ export interface BoardResp {
   comments?: boolean;
 }
 /** A note for the agent: written on a card (or the board) in the editor, or a client's comment on a cloud link. Plain text. */
-export interface Note { id: string; node: string; text: string; author: string; created: string; resolved?: string }
+export interface Note { id: string; node: string; text: string; author: string; created: string; step?: number; resolved?: string }
 export interface BoardItem { name: string; title: string; mtime: number }
 export type BoardStyle = Board['style'];
 export type LiveValues = Record<string, LiveVal>;
