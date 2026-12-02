@@ -22,6 +22,7 @@ kreida pdf workflow -o deck.pdf          # the board's steps: as a deck, one 144
 kreida check workflow                    # clipped text, a missing picture, a step too small to read; exit 1 when any
 kreida share workflow                    # read-only live link for a client: /s/<token> (this machine)
 kreida inbox workflow                    # notes the user left on the board for you (--json)
+kreida inbox workflow --wait             # block until the user leaves a new note, print it, exit (--timeout 5m)
 kreida resolve workflow n1           # close notes once you acted on them
 kreida card workflow c3 </dev/null       # one card's YAML; with YAML on stdin, replaces only that card
 kreida import flow < diagram.mmd       # Mermaid flowchart/graph or sequenceDiagram -> board (--force replaces)
@@ -186,6 +187,16 @@ so give it `</dev/null` in a script.
 kreida inbox workflow                                   # demo n4 on c3 · step 2 · you · …  "shorter title"
 kreida card workflow c3 </dev/null > /tmp/c3.yaml      # edit /tmp/c3.yaml, then:
 kreida card workflow c3 < /tmp/c3.yaml && kreida resolve workflow n4
+```
+
+Be woken by a note instead of being told to look: `kreida inbox <name> --wait` blocks until an open note that was not
+open when it started lands on the board (left in the page, on this machine; cloud comments are not waited on), prints
+it as `kreida inbox` does (`--json` too; several at once all print) and exits 0. `--timeout 5m` gives up with the line
+`no new notes`, exit 0; without it, it waits until a note or a signal. The loop: run it in the background, when it
+returns act on that card (`kreida card`), resolve the note, and start the wait again.
+
+```sh
+kreida inbox workflow --wait --timeout 30m             # in the background; wakes you with the note
 ```
 
 Steps (a story told on a call — "now" → "with the assistant"): `steps:` lists what each →

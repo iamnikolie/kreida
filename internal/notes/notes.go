@@ -273,3 +273,71 @@ func Boards(p paths.Paths) ([]string, error) {
 
 	return out, nil
 }
+
+// Watcher finds the notes that open on a board after it started: `kreida inbox <name> --wait`. A note open at the
+// start is not new, the agent has seen it in `kreida inbox`. Poll it; it reads the file again only when the file
+// changed since the last read that worked.
+type Watcher struct {
+	p     paths.Paths
+	board string
+	seen  map[string]bool // ids open at the start; nil until a read of the file worked
+	size  int64
+	mod   time.Time
+	read  bool // the last read worked and size and mod are what it saw
+}
+
+// Watch starts a watcher: the notes open now are the ones it will not report.
+func Watch(p paths.Paths, board string) *Watcher {
+	w := &Watcher{p: p, board: board}
+	w.Poll()
+
+	return w
+}
+
+// Ready says the notes open at the start are known. Until then, the file did not read (it was half written, or not
+// JSON) and Poll keeps trying.
+func (w *Watcher) Ready() bool { return w.seen != nil }
+
+// Poll returns the open notes that were not open at the start, in file order; none when the file has not changed. A
+// missing file is no notes. A file that does not read now (empty, half written by an editor) is no answer yet: it is
+// read again on the next poll, and is never an error.
+func (w *Watcher) Poll() []Note {
+	var size int64
+
+	var mod time.Time
+
+	if fi, err := os.Stat(w.p.NotesFile(w.board)); err == nil {
+		size, mod = fi.Size(), fi.ModTime()
+	}
+
+	if w.read && size == w.size && mod.Equal(w.mod) {
+		return nil
+	}
+
+	open, err := List(w.p, w.board, false)
+
+	w.read, w.size, w.mod = err == nil, size, mod
+	if err != nil {
+		return nil
+	}
+
+	if w.seen == nil {
+		w.seen = map[string]bool{}
+
+		for _, n := range open {
+			w.seen[n.ID] = true
+		}
+
+		return nil
+	}
+
+	var fresh []Note
+
+	for _, n := range open {
+		if !w.seen[n.ID] {
+			fresh = append(fresh, n)
+		}
+	}
+
+	return fresh
+}

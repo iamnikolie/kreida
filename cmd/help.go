@@ -38,6 +38,7 @@ func (a *App) helpText() string {
   kreida live <name>            list live-card sources (cmd/url) and whether each is allowed
   kreida live <name> --allow [node]   allow the board's sources to run (prints each one); --revoke; --run (values now)
   kreida inbox [name] [--all] [--json]   notes the human left for the agent (open ones)
+  kreida inbox <name> --wait [--timeout 5m]   wait for a new note on the board, print it, exit
   kreida resolve <name> <id>...   close notes once you have acted on them
   kreida down                   stop the server
   kreida version                print the installed version

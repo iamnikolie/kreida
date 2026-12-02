@@ -292,3 +292,93 @@ func TestAStepIsKeptAndAnOlderFileReadsAsBeforeWithoutAWrite(t *testing.T) {
 		assert.NotContains(t, n, "step", "the older notes keep their shape when the file is written again")
 	}
 }
+
+func ids(list []notes.Note) []string {
+	out := []string{}
+	for _, n := range list {
+		out = append(out, n.ID)
+	}
+
+	return out
+}
+
+func TestWatchReportsOnlyNotesOpenedAfterItStartedInFileOrder(t *testing.T) {
+	p := scratch(t)
+
+	_, err := notes.Add(p, "b", "a1", "old", t0)
+	require.NoError(t, err)
+
+	w := notes.Watch(p, "b")
+	require.True(t, w.Ready())
+	assert.Empty(t, w.Poll(), "a note open at the start is not new")
+
+	_, err = notes.Add(p, "b", "a1", "second", t0.Add(time.Minute))
+	require.NoError(t, err)
+	_, err = notes.Add(p, "b", "", "third", t0.Add(2*time.Minute))
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"n2", "n3"}, ids(w.Poll()), "several at once: all of them, in file order")
+}
+
+func TestWatchOnAMissingFileWaitsForTheFirstNote(t *testing.T) {
+	p := scratch(t)
+
+	w := notes.Watch(p, "b")
+	require.True(t, w.Ready(), "no file is no notes")
+	assert.Empty(t, w.Poll())
+
+	_, err := notes.Add(p, "b", "a1", "first", t0)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"n1"}, ids(w.Poll()))
+}
+
+func TestWatchIgnoresANoteResolvedMeanwhile(t *testing.T) {
+	p := scratch(t)
+
+	w := notes.Watch(p, "b")
+
+	_, err := notes.Add(p, "b", "a1", "first", t0)
+	require.NoError(t, err)
+	require.NoError(t, notes.Resolve(p, "b", "n1", t0))
+	assert.Empty(t, w.Poll(), "closed before it was seen: not an open note")
+}
+
+func TestWatchReadsAHalfWrittenOrEmptyFileAgainLater(t *testing.T) {
+	p := scratch(t)
+	require.NoError(t, os.MkdirAll(p.Dir, 0o755))
+
+	_, err := notes.Add(p, "b", "a1", "old", t0)
+	require.NoError(t, err)
+
+	whole, err := os.ReadFile(p.NotesFile("b"))
+	require.NoError(t, err)
+
+	// an editor that truncates and writes in place: the watcher can catch the file empty or cut short
+	require.NoError(t, os.WriteFile(p.NotesFile("b"), nil, 0o644))
+
+	w := notes.Watch(p, "b")
+	assert.False(t, w.Ready(), "an empty file says nothing about the notes open now")
+	assert.Empty(t, w.Poll())
+
+	require.NoError(t, os.WriteFile(p.NotesFile("b"), whole[:len(whole)/2], 0o644))
+	assert.Empty(t, w.Poll())
+	assert.False(t, w.Ready())
+
+	require.NoError(t, os.WriteFile(p.NotesFile("b"), whole, 0o644))
+	assert.Empty(t, w.Poll(), "the file reads again: n1 was open before the watcher knew, so it is not new")
+	require.True(t, w.Ready())
+
+	_, err = notes.Add(p, "b", "a1", "new", t0.Add(time.Minute))
+	require.NoError(t, err)
+
+	grown, err := os.ReadFile(p.NotesFile("b"))
+	require.NoError(t, err)
+
+	for _, cut := range [][]byte{nil, grown[:len(grown)-5]} {
+		require.NoError(t, os.WriteFile(p.NotesFile("b"), cut, 0o644))
+		assert.Empty(t, w.Poll(), "a cut file is no answer and no error")
+	}
+
+	require.NoError(t, os.WriteFile(p.NotesFile("b"), grown, 0o644))
+	assert.Equal(t, []string{"n2"}, ids(w.Poll()), "the whole note, once the file is whole")
+}

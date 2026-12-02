@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -15,10 +16,13 @@ import (
 )
 
 func newInboxCmd(a *App) *cobra.Command {
-	var all, asJSON bool
+	var (
+		all, asJSON, wait bool
+		timeout           time.Duration
+	)
 
 	c := &cobra.Command{
-		Use: "inbox [name] [--all] [--json]", Short: "Notes the human left for the agent: open ones",
+		Use: "inbox [name] [--all] [--json] [--wait [--timeout 5m]]", Short: "Notes the human left for the agent: open ones",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rt, err := a.env()
@@ -27,6 +31,10 @@ func newInboxCmd(a *App) *cobra.Command {
 			}
 
 			name := arg(args, 0)
+
+			if wait || cmd.Flags().Changed("timeout") {
+				return waitInbox(cmd.Context(), a, rt, name, wait, all, asJSON, timeout)
+			}
 
 			var boards []string
 
@@ -92,8 +100,85 @@ func newInboxCmd(a *App) *cobra.Command {
 
 	c.Flags().BoolVar(&all, "all", false, "include the notes already resolved")
 	c.Flags().BoolVar(&asJSON, "json", false, "print a JSON array of notes")
+	c.Flags().BoolVar(&wait, "wait", false, "wait for a new open note on the board, print it and exit")
+	c.Flags().DurationVar(&timeout, "timeout", 0, "with --wait: give up after this long and print `no new notes`")
 
 	return c
+}
+
+// waitPoll is how often --wait looks at the notes file. Polling a stat, not fsnotify: a note lands by a rename over the
+// file, which a watch on the file loses, and one stat of a small file a few times a second costs nothing.
+const waitPoll = 200 * time.Millisecond
+
+// waitInbox is `kreida inbox <name> --wait`: it blocks until an open note that was not open when it started lands on
+// the board, prints every such note in file order as the plain inbox does, and exits. Local notes only: cloud comments
+// are not waited on. A timeout prints `no new notes`; a signal ends it quietly.
+func waitInbox(ctx context.Context, a *App, rt session, name string, wait, all, asJSON bool, timeout time.Duration) error {
+	switch {
+	case !wait:
+		return errors.New("--timeout goes with --wait")
+	case name == "":
+		return errors.New("--wait needs a board name: kreida inbox <name> --wait")
+	case all:
+		return errors.New("--wait waits for open notes; drop --all")
+	case timeout < 0:
+		return fmt.Errorf("bad --timeout %s", timeout)
+	}
+
+	if _, err := rt.need(name); err != nil {
+		return err
+	}
+
+	limit := ctx
+	if timeout > 0 {
+		var cancel context.CancelFunc
+
+		limit, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
+
+	tick := time.NewTicker(waitPoll)
+	defer tick.Stop()
+
+	w, said := notes.Watch(rt.paths, name), false
+
+	for {
+		if !said && w.Ready() {
+			fmt.Fprintf(a.Err, "kreida: waiting for a new note on %s\n", name)
+
+			said = true
+		}
+
+		if fresh := w.Poll(); len(fresh) > 0 {
+			for i := range fresh {
+				fresh[i].Board = name
+			}
+
+			if asJSON {
+				enc := json.NewEncoder(a.Out)
+				enc.SetEscapeHTML(false)
+				enc.SetIndent("", "  ")
+
+				return enc.Encode(fresh)
+			}
+
+			for _, n := range fresh {
+				printNote(a, n)
+			}
+
+			return nil
+		}
+
+		select {
+		case <-tick.C:
+		case <-limit.Done():
+			if ctx.Err() == nil {
+				fmt.Fprintln(a.Out, "no new notes")
+			}
+
+			return nil
+		}
+	}
 }
 
 // cloudComments asks the cloud for the comments clients left: on one board when name is set, on all the owner's boards
