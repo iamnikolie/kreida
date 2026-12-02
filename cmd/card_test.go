@@ -2,10 +2,12 @@ package cmd_test
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -138,4 +140,57 @@ func TestCardKeepsAVersionLikeSetAndUndoBringsTheOldCardBack(t *testing.T) {
 
 	e.ok("", "undo", "b")
 	assert.Equal(t, cardDemo, e.board("b"))
+}
+
+func TestCardLeavesAMissingLastLineBreakAlone(t *testing.T) {
+	e := newEnv(t)
+	e.ok("nodes:\n  c3: Old\n  d4: Untouched\n", "set", "b")
+
+	f := filepath.Join(e.dir, "b.yaml")
+	require.NoError(t, os.WriteFile(f, []byte("nodes:\n  c3: Old\n  d4: Untouched"), 0o644))
+
+	e.ok("c3: New\n", "card", "b", "c3")
+	assert.Equal(t, "nodes:\n  c3: New\n  d4: Untouched", e.board("b"), "d4's bytes, its missing line break too")
+}
+
+func TestCardEditsAtOnceAllLand(t *testing.T) {
+	e := newEnv(t)
+
+	// a big board makes each edit slow enough for the others to overlap it
+	var b strings.Builder
+
+	b.WriteString("title: Many\nnodes:\n")
+
+	for i := range 3000 {
+		fmt.Fprintf(&b, "  n%d: Card %d\n", i, i)
+	}
+
+	e.ok(b.String(), "set", "b")
+
+	const edits = 8
+
+	var wg sync.WaitGroup
+
+	errs := make([]error, edits)
+
+	for i := range edits {
+		wg.Add(1)
+
+		go func() {
+			defer wg.Done()
+
+			_, _, errs[i] = e.run(fmt.Sprintf("n%d: Edited %d\n", i, i), "card", "b", fmt.Sprintf("n%d", i))
+		}()
+	}
+
+	wg.Wait()
+
+	after := e.board("b")
+
+	for i := range edits {
+		require.NoError(t, errs[i], i)
+		assert.True(t, strings.Contains(after, fmt.Sprintf("\n  n%d: Edited %d\n", i, i)), "edit %d is kept", i)
+	}
+
+	assert.True(t, strings.HasSuffix(after, "\n  n2999: Card 2999\n"), "the other cards stay")
 }

@@ -87,7 +87,7 @@ func ReplaceCard(text, id, card string) (string, error) {
 
 		repl = sp.src.text[sp.start:kend] + ": " + v
 	} else {
-		repl = blockText(card, sp.indent, sp.src.nl)
+		repl = blockText(card, sp.indent, sp.src.nl, keeps(newVal))
 		if !strings.HasSuffix(sp.src.text[sp.start:sp.end], "\n") {
 			repl = strings.TrimSuffix(repl, sp.src.nl)
 		}
@@ -106,7 +106,7 @@ func ReplaceCard(text, id, card string) (string, error) {
 
 var errCardLayout = errors.New("this card is written in a way kreida card cannot cut out; use kreida set")
 
-// findCard locates the card id under a top-level `nodes:` map: by its key, else by an `id:` it carries.
+// findCard locates the card that goes by id (see cardID) under a top-level `nodes:` map.
 func findCard(text, id string) (cardSpan, error) {
 	doc, err := parseYAML(text)
 	if err != nil {
@@ -125,15 +125,18 @@ func findCard(text, id string) (cardSpan, error) {
 		return cardSpan{}, errors.New("nodes: is not a map (id: card) in this board; use kreida set")
 	}
 
-	idx := findKey(nodes, id)
-	if idx < 0 {
-		for i := 0; i+1 < len(nodes.Content); i += 2 {
-			if cardID(nodes.Content[i].Value, nodes.Content[i+1]) == id {
-				idx = i
+	idx := -1
 
-				break
-			}
+	for i := 0; i+1 < len(nodes.Content); i += 2 {
+		if cardID(nodes.Content[i].Value, nodes.Content[i+1]) != id {
+			continue
 		}
+
+		if idx >= 0 {
+			return cardSpan{}, fmt.Errorf("two cards go by id %s on this board; use kreida set", id)
+		}
+
+		idx = i
 	}
 
 	if idx < 0 {
@@ -176,8 +179,9 @@ func findCard(text, id string) (cardSpan, error) {
 }
 
 // blockCardEnd is where a card in a block map stops: the line of the next key (the next card, else the key after
-// nodes:, else the end of the text), less the blank and comment lines just before it that are indented no deeper than
-// the card's key, since those cannot belong to its value.
+// nodes:, else a document marker or the end of the text), less the blank and comment lines just before it that are
+// indented no deeper than the card's key, since those cannot belong to its value. Blank lines that a keep-chomping
+// block scalar (`|+`, `>+`) ends with are its own, so they stay with the card.
 func blockCardEnd(src *source, root *yaml.Node, ni int, nodes *yaml.Node, idx, indent int) int {
 	t := src.text
 	end := len(t)
@@ -196,6 +200,22 @@ func blockCardEnd(src *source, root *yaml.Node, ni int, nodes *yaml.Node, idx, i
 		first = len(t)
 	}
 
+	// `...` or `---` at the left margin ends the document; it is never part of a card
+	for ls := first; ls < end; {
+		le := strings.IndexByte(t[ls:end], '\n')
+		if le < 0 {
+			le = end - ls
+		}
+
+		if docMarker(strings.TrimRight(t[ls:ls+le], "\r\n")) {
+			end = ls
+
+			break
+		}
+
+		ls += le + 1
+	}
+
 	for end > first {
 		ls := strings.LastIndexByte(t[:end-1], '\n') + 1
 		line := strings.TrimRight(t[ls:end], "\r\n")
@@ -208,13 +228,49 @@ func blockCardEnd(src *source, root *yaml.Node, ni int, nodes *yaml.Node, idx, i
 		end = ls
 	}
 
+	if keeps(nodes.Content[idx+1]) {
+		for end < len(t) {
+			le := strings.IndexByte(t[end:], '\n')
+			if le < 0 || strings.TrimSpace(t[end:end+le]) != "" {
+				break
+			}
+
+			end += le + 1
+		}
+	}
+
 	return end
 }
 
-// cardID is the id a card goes by: its own `id:` when it has one, else its key.
+// docMarker reports a document start or end line.
+func docMarker(line string) bool {
+	for _, m := range []string{"...", "---"} {
+		if rest, ok := strings.CutPrefix(line, m); ok && (rest == "" || rest[0] == ' ' || rest[0] == '\t') {
+			return true
+		}
+	}
+
+	return false
+}
+
+// keeps reports whether a value ends with a block scalar that keeps its trailing blank lines (`|+`, `>+`): its last
+// line break is followed by more.
+func keeps(n *yaml.Node) bool {
+	for n != nil && (n.Kind == yaml.MappingNode || n.Kind == yaml.SequenceNode) && len(n.Content) > 0 {
+		n = n.Content[len(n.Content)-1]
+	}
+
+	return n != nil && n.Kind == yaml.ScalarNode && n.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 &&
+		strings.HasSuffix(n.Value, "\n\n")
+}
+
+// cardID is the id a card goes by, as the board reads it (buildNode): a map card's own `id:` unless that is null or
+// empty, else its key.
 func cardID(key string, val *yaml.Node) string {
-	if v := get(val, "id"); v != nil && v.Kind == yaml.ScalarNode && v.Value != "" {
-		return v.Value
+	if val = deref(val); val != nil && val.Kind == yaml.MappingNode {
+		if v := get(val, "id"); !isNull(v) && v.Kind == yaml.ScalarNode && v.Value != "" {
+			return v.Value
+		}
 	}
 
 	return key
@@ -239,13 +295,22 @@ func parseCard(card string) (*yaml.Node, *yaml.Node, error) {
 	return m.Content[0], m.Content[1], nil
 }
 
-// blockText indents the card's own text to sit in a block map at indent, with the board's line breaks.
-func blockText(card, indent, nl string) string {
+// blockText indents the card's own text to sit in a block map at indent, with the board's line breaks. Trailing blank
+// lines are dropped unless the card ends with a block scalar that keeps them (keep).
+func blockText(card, indent, nl string, keep bool) string {
 	card = strings.ReplaceAll(strings.TrimPrefix(card, utf8BOM), "\r\n", "\n")
-	lines := strings.Split(strings.TrimRight(card, "\n"), "\n")
+	lines := strings.Split(strings.TrimSuffix(card, "\n"), "\n")
 
-	if len(lines) > 0 && strings.TrimRight(lines[0], " ") == "---" {
+	if len(lines) > 0 && docMarker(lines[0]) {
 		lines = lines[1:]
+	}
+
+	if n := len(lines); n > 0 && docMarker(lines[n-1]) {
+		lines = lines[:n-1]
+	}
+
+	for !keep && len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
+		lines = lines[:len(lines)-1]
 	}
 
 	// the margin is the indent of the card's key, the first line that is neither blank nor a comment

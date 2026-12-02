@@ -140,3 +140,76 @@ func TestReplaceCardRefusesWhatWouldChangeMoreThanTheCard(t *testing.T) {
 	_, err = ReplaceCard("nodes:\n  a: &x A\n  b: *x\n", "a", "a: &x B\n")
 	assert.EqualError(t, err, "the card YAML would change more than this card (check its indentation and anchors)")
 }
+
+func TestCardGoesByTheIDTheBoardShows(t *testing.T) {
+	// key a is card b, key b is card c: a note on card b means the first one
+	board := "nodes:\n  a: { id: b, title: Card B }\n  b: { id: c, title: Card C }\n"
+
+	got, err := Card(board, "b")
+	require.NoError(t, err)
+	assert.Equal(t, "a: { id: b, title: Card B }\n", got)
+
+	out, err := ReplaceCard(board, "b", "a: { id: b, title: New B }\n")
+	require.NoError(t, err)
+	assert.Equal(t, "nodes:\n  a: { id: b, title: New B }\n  b: { id: c, title: Card C }\n", out)
+
+	_, err = Card(board, "a")
+	assert.EqualError(t, err, "no card a on this board", "no card goes by its key a")
+
+	_, err = Card("nodes:\n  a: { id: x }\n  x: { id: x }\n", "x")
+	assert.EqualError(t, err, "two cards go by id x on this board; use kreida set")
+}
+
+func TestANullIDIsNoIDAndCannotBecomeOne(t *testing.T) {
+	board := "nodes:\n  c3: { id: null, title: Old }\n"
+
+	got, err := Card(board, "c3")
+	require.NoError(t, err)
+	assert.Equal(t, "c3: { id: null, title: Old }\n", got)
+
+	for _, in := range []string{"c3: { id: 'null', title: New }\n", "c3: { id: \"~\", title: New }\n"} {
+		_, err = ReplaceCard(board, "c3", in)
+		assert.ErrorContains(t, err, "the card YAML changes the id of c3", in)
+	}
+
+	out, err := ReplaceCard(board, "c3", "c3: { id: ~, title: New }\n")
+	require.NoError(t, err)
+	assert.Equal(t, "nodes:\n  c3: { id: ~, title: New }\n", out)
+}
+
+func TestKeepChompingScalarsKeepTheirBlankLines(t *testing.T) {
+	board := "nodes:\n  c3: Old\n  d4: Untouched\n"
+	in := "c3:\n  title: New\n  text: |+\n    body\n\n\n"
+
+	out, err := ReplaceCard(board, "c3", in)
+	require.NoError(t, err)
+	assert.Equal(t, "nodes:\n  c3:\n    title: New\n    text: |+\n      body\n\n\n  d4: Untouched\n", out)
+
+	// print and put back unchanged: the same bytes, for |+ and >+
+	for _, text := range []string{out, strings.Replace(out, "|+", ">+", 1)} {
+		got, err := Card(text, "c3")
+		require.NoError(t, err)
+		assert.Equal(t, in, strings.Replace(got, ">+", "|+", 1))
+
+		back, err := ReplaceCard(text, "c3", got)
+		require.NoError(t, err)
+		assert.Equal(t, text, back)
+	}
+
+	// a card that keeps nothing loses the blank lines an editor left after it
+	out, err = ReplaceCard(board, "c3", "c3: New\n\n\n")
+	require.NoError(t, err)
+	assert.Equal(t, "nodes:\n  c3: New\n  d4: Untouched\n", out)
+}
+
+func TestADocumentMarkerIsNoPartOfTheLastCard(t *testing.T) {
+	board := "nodes:\n  c3: Old\n...\n"
+
+	got, err := Card(board, "c3")
+	require.NoError(t, err)
+	assert.Equal(t, "c3: Old\n", got)
+
+	out, err := ReplaceCard(board, "c3", "c3: New\n...\n")
+	require.NoError(t, err)
+	assert.Equal(t, "nodes:\n  c3: New\n...\n", out)
+}

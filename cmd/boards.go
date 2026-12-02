@@ -87,9 +87,18 @@ func (rt session) boardURL(name, extra string) string {
 	return fmt.Sprintf("%s/?b=%s%s", rt.url(), url.QueryEscape(name), extra)
 }
 
-// write validates board text and saves it as the board's file. The text before and after goes into the history (the
-// server does the same when it runs), which also drops the dragged positions the change displaces.
+// write validates board text and saves it as the board's file, ending in a line break.
 func (rt session) write(name, text string) error {
+	if !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+
+	return rt.save(name, text)
+}
+
+// save validates board text and saves it as the board's file byte for byte. The text before and after goes into the
+// history (the server does the same when it runs), which also drops the dragged positions the change displaces.
+func (rt session) save(name, text string) error {
 	if _, err := board.Parse(text); err != nil {
 		return fmt.Errorf("invalid board: %s", err)
 	}
@@ -97,10 +106,6 @@ func (rt session) write(name, text string) error {
 	f, err := rt.boardFile(name)
 	if err != nil {
 		return err
-	}
-
-	if !strings.HasSuffix(text, "\n") {
-		text += "\n"
 	}
 
 	hist := history.Store{Paths: rt.paths}

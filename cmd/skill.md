@@ -176,7 +176,8 @@ Notes live in `<name>.notes.json` beside the board and are visible in the editor
 A note on one card: change that card only, so the human's edits elsewhere stay. `kreida card <name> <id>` prints the
 card as written in the file; edit it and pipe it back. Every byte outside the card stays; the card keeps its id; the
 board is validated as `set` does (history, undo and the live page as well). Refused with one line and no write: an
-unknown id, a changed id, an invalid card, empty stdin. Printing needs no stdin, so give it `</dev/null` in a script.
+unknown id, a changed id, an invalid card, empty stdin, a board saved in the page meanwhile (run it again). Card edits
+run at once all land. Printing needs no stdin, so give it `</dev/null` in a script.
 
 ```sh
 kreida inbox workflow                                   # demo n4 on c3 · step 2 · you · …  "shorter title"
