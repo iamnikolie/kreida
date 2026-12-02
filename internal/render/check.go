@@ -9,10 +9,19 @@ import (
 )
 
 // CheckReport is what the page found in check mode (`?check`): how many views it walked (the whole board, then each
-// step) and every card that shows badly in them.
+// step), every card that shows badly in them, and every step that fits only by shrinking its cards too small to read.
 type CheckReport struct {
 	Views    int            `json:"views"`
 	Problems []CheckProblem `json:"problems"`
+	Small    []CheckStep    `json:"small"`
+}
+
+// CheckStep is a step (1-based) the view fits only at Scale, where card text shows at Text px.
+type CheckStep struct {
+	Step  int     `json:"step"`
+	Title string  `json:"title"`
+	Scale float64 `json:"scale"`
+	Text  float64 `json:"text"`
 }
 
 // CheckProblem is one card that shows badly: text clipped by Clip px, or a picture that is not there (Image says why:

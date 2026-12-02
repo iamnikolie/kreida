@@ -12,7 +12,7 @@ import (
 
 func newCheckCmd(a *App) *cobra.Command {
 	return &cobra.Command{
-		Use: "check <name>", Short: "Find cards whose text is clipped or whose picture is missing, in the board and each step",
+		Use: "check <name>", Short: "Find clipped text, missing pictures and steps too small to read, in the board and each step",
 		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rt, err := a.env()
@@ -51,7 +51,7 @@ func newCheckCmd(a *App) *cobra.Command {
 				return err
 			}
 
-			if len(r.Problems) == 0 {
+			if len(r.Problems) == 0 && len(r.Small) == 0 {
 				fmt.Fprintf(a.Out, "ok %s: no clipped text or missing picture in %s\n", name, views(len(b.Steps)))
 
 				return nil
@@ -61,7 +61,11 @@ func newCheckCmd(a *App) *cobra.Command {
 				fmt.Fprintln(a.Out, problemLine(p))
 			}
 
-			return fmt.Errorf("%s: %d card(s) to fix", name, len(r.Problems))
+			for _, s := range r.Small {
+				fmt.Fprintln(a.Out, smallLine(s))
+			}
+
+			return fmt.Errorf("%s: %s to fix", name, toFix(len(r.Problems), len(r.Small)))
 		},
 	}
 }
@@ -106,4 +110,28 @@ func problemLine(p render.CheckProblem) string {
 	}
 
 	return where + ": " + strings.Join(what, ", ")
+}
+
+// smallLine names a step the view shrinks too far, how far, and the text size that leaves.
+func smallLine(s render.CheckStep) string {
+	where := fmt.Sprintf("step %d", s.Step)
+	if s.Title != "" {
+		where += fmt.Sprintf(" %q", s.Title)
+	}
+
+	return fmt.Sprintf("%s: too small to read, cards at %.0f%% (text %.1f px); spread its cards over more steps", where, s.Scale*100, s.Text)
+}
+
+// toFix counts what the check found.
+func toFix(cards, steps int) string {
+	var parts []string
+	if cards > 0 {
+		parts = append(parts, fmt.Sprintf("%d card(s)", cards))
+	}
+
+	if steps > 0 {
+		parts = append(parts, fmt.Sprintf("%d step(s)", steps))
+	}
+
+	return strings.Join(parts, " and ")
 }

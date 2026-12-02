@@ -1,1 +1,1 @@
-export { measureCards, SLACK, useFitCheck, type CardFault, type FitProblem } from './model/useFitCheck';
+export { fitScale, measureCards, MIN_SCALE, SLACK, smallStep, useFitCheck, type CardFault, type FitProblem, type SmallStep } from './model/useFitCheck';

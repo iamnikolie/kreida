@@ -19,7 +19,7 @@ kreida cat workflow                      # current YAML — the human may have e
 kreida undo workflow                     # step back (every saved version is kept: kreida history)
 kreida export workflow -o workflow.html    # one read-only HTML file to send to a client or host
 kreida pdf workflow -o deck.pdf          # the board's steps: as a deck, one 1440x900 pt page per step
-kreida check workflow                    # clipped text or a missing picture, per card and step; exit 1 when any
+kreida check workflow                    # clipped text, a missing picture, a step too small to read; exit 1 when any
 kreida share workflow                    # read-only live link for a client: /s/<token> (this machine)
 kreida inbox workflow                    # notes the user left on the board for you (--json)
 kreida resolve workflow n1           # close notes once you acted on them
@@ -33,8 +33,10 @@ Run `kreida check <name>` before saying a board is done. It opens the board in h
 (1920x1200), shows the whole board and then each of its `steps:`, and prints one line per card that shows badly:
 `c3 "Title" (step 2): text clipped by 37 px` (text outgrows its box by more than 4 px, as a long field note or an
 unbroken word does), or `picture file missing` / `picture did not load`. The step is named for a card some step brings
-in. Fix each line (shorter text, `width:`, the right image path) and check again until it prints `ok …` (exit 0).
-Folded groups are not opened.
+in. A step that fits on the slide only by shrinking its cards so far that their text is under 9 px gets its own line:
+`step 2 "Title": too small to read, cards at 29% (text 3.8 px)`. Spread that step's cards over more steps (or lay them
+out in rows rather than one long line). Fix each line (shorter text, `width:`, the right image path, more steps) and
+check again until it prints `ok …` (exit 0). Folded groups are not opened.
 
 Loop on a call: the human says what to change → edit the YAML (`kreida set` with the full board, or edit
 `kreida path <name>` in place) → the open page re-lays out and the changed cards glow.

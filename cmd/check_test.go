@@ -68,6 +68,17 @@ late "Late" (step 2): text clipped by 12 px, picture did not load
 kreida: deck: 3 card(s) to fix
 `, out)
 
+	require.NoError(t, os.WriteFile(report, []byte(`{"views":3,"problems":[],"small":[`+
+		`{"step":1,"title":"All forty","scale":0.15,"text":1.9},{"step":2,"title":"","scale":0.29,"text":3.8}]}`), 0o600))
+
+	out, err = kreida("", "check", "deck")
+	require.Error(t, err)
+	assert.Equal(t, 1, err.(*exec.ExitError).ExitCode())
+	assert.Equal(t, `step 1 "All forty": too small to read, cards at 15% (text 1.9 px); spread its cards over more steps
+step 2: too small to read, cards at 29% (text 3.8 px); spread its cards over more steps
+kreida: deck: 2 step(s) to fix
+`, out)
+
 	require.NoError(t, os.WriteFile(report, []byte(`{"views":3,"problems":[]}`), 0o600))
 
 	out, err = kreida("", "check", "deck")
@@ -78,5 +89,5 @@ kreida: deck: 3 card(s) to fix
 	require.NoError(t, err)
 
 	page := fmt.Sprintf("http://127.0.0.1:%d/?b=deck&present=1&static=1&check=1\n", port)
-	assert.Equal(t, page+page, string(urls), "one Chrome run per check")
+	assert.Equal(t, page+page+page, string(urls), "one Chrome run per check")
 }

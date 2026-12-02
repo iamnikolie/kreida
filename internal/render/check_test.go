@@ -24,14 +24,15 @@ func domChrome(t *testing.T, dom string) (chrome, args string) {
 
 func TestCheckReadsTheReportThePageWroteIntoItself(t *testing.T) {
 	chrome, args := domChrome(t, `<html><body><div id="root"></div><script type="application/json" id="kreida-check">`+
-		`{"views":3,"problems":[{"card":"c","title":"<b>","step":2,"clip":37},{"card":"p","title":"P","step":null,"image":"missing"}]}`+
+		`{"views":3,"problems":[{"card":"c","title":"<b>","step":2,"clip":37},{"card":"p","title":"P","step":null,"image":"missing"}],`+
+		`"small":[{"step":1,"title":"All","scale":0.15,"text":1.9}]}`+
 		`</script></body></html>`)
 
 	r, err := render.Check(chrome, "http://127.0.0.1:1/?b=x&check=1", 2)
 	require.NoError(t, err)
 	assert.Equal(t, &render.CheckReport{Views: 3, Problems: []render.CheckProblem{
 		{Card: "c", Title: "<b>", Step: 2, Clip: 37}, {Card: "p", Title: "P", Image: "missing"},
-	}}, r)
+	}, Small: []render.CheckStep{{Step: 1, Title: "All", Scale: 0.15, Text: 1.9}}}, r)
 
 	got, err := os.ReadFile(args)
 	require.NoError(t, err)

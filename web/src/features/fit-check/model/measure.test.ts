@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Board } from '@entities/board';
-import { measureCards, SLACK } from './useFitCheck';
+import { fitScale, measureCards, MIN_SCALE, SLACK, smallStep } from './useFitCheck';
 
 // Just enough of the DOM for measureCards: boxes with scroll and client sizes, no layout engine.
 interface Box { sw?: number; cw?: number; sh?: number; ch?: number; skip?: boolean }
@@ -46,5 +46,31 @@ describe('measuring cards', () => {
   it('measures only the cards the view shows', () => {
     const found = measureCards(page(card('a', {}, [{ sw: 200 }]), card('b', {}, [{ sw: 200 }])), board([{ id: 'a' }, { id: 'b' }]), id => id === 'b');
     expect([...found.keys()]).toEqual(['b']);
+  });
+});
+
+describe('a step too small to read', () => {
+  const slide = { width: 1920, height: 1200 };
+  const deck = { nodes: [], steps: [{ title: 'All forty', show: [], hide: [] }, { title: '', show: [], hide: [] }] } as unknown as Board;
+  const row = (cards: number) => ({ x: 0, y: 0, width: cards * 316, height: 110 }); // cards 238 px wide, 78 px apart
+
+  it('fits a box as the desktop view does: room for the title, at most 1.3, at least 0.1', () => {
+    expect(fitScale({ x: 0, y: 0, width: 300, height: 100 }, slide)).toBe(1.3);
+    expect(fitScale({ x: 0, y: 0, width: 1824, height: 100 }, slide)).toBe(1);
+    expect(fitScale({ x: 0, y: 0, width: 100, height: 2044 }, slide)).toBe(0.5);
+    expect(fitScale({ x: 0, y: 0, width: 100000, height: 100 }, slide)).toBe(0.1);
+  });
+
+  it('names a step of forty cards in a row, with its scale and text size, and lets a row of five through', () => {
+    expect(smallStep(deck, 0, row(40), slide)).toEqual({ step: 1, title: 'All forty', scale: 0.14, text: 1.9 });
+    expect(smallStep(deck, 1, row(20), slide)).toMatchObject({ step: 2, title: '' });
+    expect(smallStep(deck, 0, row(5), slide)).toBeNull();
+    expect(smallStep(deck, 0, null, slide)).toBeNull();
+  });
+
+  it('draws the line at MIN_SCALE', () => {
+    const at = (scale: number) => ({ x: 0, y: 0, width: 1824 / scale, height: 10 });
+    expect(smallStep(deck, 0, at(MIN_SCALE), slide)).toBeNull();
+    expect(smallStep(deck, 0, at(MIN_SCALE - 0.01), slide)).not.toBeNull();
   });
 });
