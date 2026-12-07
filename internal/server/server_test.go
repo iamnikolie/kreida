@@ -1010,14 +1010,22 @@ func TestANoteRemembersThePresentationStep(t *testing.T) {
 
 	// a step the page cannot show is refused like any malformed note, and nothing is written
 	for body, want := range map[string]string{
-		`{"node":"a","text":"hi","step":0}`:   "bad step 0: a step is a whole number from 1",
-		`{"node":"a","text":"hi","step":-3}`:  "bad step -3: a step is a whole number from 1",
-		`{"node":"a","text":"hi","step":1.5}`: "json: cannot unmarshal number 1.5 into Go struct field .step of type int",
-		`{"node":"a","text":"hi","step":"2"}`: "json: cannot unmarshal string into Go struct field .step of type int",
+		`{"node":"a","text":"hi","step":0}`:  "bad step 0: a step is a whole number from 1",
+		`{"node":"a","text":"hi","step":-3}`: "bad step -3: a step is a whole number from 1",
+		// encoding/json names the field .Step in Go 1.24 and .step in newer Go, so only the stable part is matched
+		`{"node":"a","text":"hi","step":1.5}`: "json: cannot unmarshal number 1.5 into Go struct field ",
+		`{"node":"a","text":"hi","step":"2"}`: "json: cannot unmarshal string into Go struct field ",
 	} {
 		r := h.do("POST", "/api/boards/b/notes", body)
 		assert.Equal(t, 400, r.status, body)
-		assert.JSONEq(t, `{"error":"`+want+`"}`, r.body, body)
+
+		got, _ := r.json(t)["error"].(string)
+		if !strings.HasPrefix(want, "json:") {
+			assert.Equal(t, want, got, body)
+			continue
+		}
+		assert.True(t, strings.HasPrefix(got, want), "%s: %q", body, got)
+		assert.True(t, strings.HasSuffix(strings.ToLower(got), ".step of type int"), "%s: %q", body, got)
 	}
 
 	after, err := os.ReadFile(h.paths.NotesFile("b"))
