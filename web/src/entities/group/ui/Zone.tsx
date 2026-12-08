@@ -4,7 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import type { Dir } from '@shared/api';
 import { SIDES, safeInsets, useBoardActions, useBoardT, usePhone } from '@shared/lib';
 import { RoughBox } from '@shared/ui';
-import { LABEL_EDGE, labelPlace } from '../lib/labelPlace';
+import { LABEL_EDGE, labelPlace, type LabelSize } from '../lib/labelPlace';
 import './zone.css';
 
 export type ZoneData = {
@@ -24,13 +24,15 @@ function placeStyle(key: string): CSSProperties | undefined {
   return undefined;
 }
 
-/** An element's width on one line at its own width, in layout (flow) px; its place is put back as it was. */
-function oneLine(el: HTMLElement): number {
+/** An element's widths in layout (flow) px: on one line, and of its longest word (min-content); its place is put back. */
+function sizeOf(el: HTMLElement): LabelSize {
   const { width, whiteSpace, right } = el.style;
   Object.assign(el.style, { width: 'max-content', whiteSpace: 'nowrap', right: 'auto' });
-  const w = el.offsetWidth;
+  const line = el.offsetWidth;
+  Object.assign(el.style, { width: 'min-content', whiteSpace: 'normal' });
+  const word = el.offsetWidth;
   Object.assign(el.style, { width, whiteSpace, right });
-  return w;
+  return { line, word };
 }
 
 export const Zone = memo(function Zone({ id, data, width = 0, height = 0, positionAbsoluteX }: NodeProps & { data: ZoneData }) {
@@ -41,9 +43,9 @@ export const Zone = memo(function Zone({ id, data, width = 0, height = 0, positi
   const phone = usePhone() && !data.lane;
   const side = useMemo(() => { const i = phone ? safeInsets() : null; return { left: LABEL_EDGE + (i?.left ?? 0), right: LABEL_EDGE + (i?.right ?? 0) }; }, [phone]);
   const zl = useRef<HTMLButtonElement & HTMLDivElement>(null), zc = useRef<HTMLDivElement>(null);
-  const [labelW, setLabelW] = useState(0);
+  const [size, setSize] = useState<LabelSize>({ line: 0, word: 0 });
   const key = useStore(s => {
-    const p = phone ? labelPlace(width, positionAbsoluteX, s.transform, s.width, labelW, side) : null;
+    const p = phone ? labelPlace(width, positionAbsoluteX, s.transform, s.width, size, side) : null;
     return !p ? '' : p.mode === 'line' ? `line ${Math.round(p.at)}` : p.mode === 'wrap' ? `wrap ${Math.round(p.left)} ${Math.round(p.right)}` : 'hide';
   });
   const place = placeStyle(key);
@@ -53,13 +55,14 @@ export const Zone = memo(function Zone({ id, data, width = 0, height = 0, positi
   const c = data.counts;
   const counts = c ? [c.agents && t.tn('counts.agents', c.agents), c.people && t.tn('counts.people', c.people), c.gaps && <b key="g">{t.tn('counts.gaps', c.gaps)}</b>]
     .filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x])) : [];
-  // The one-line width of the label (and the counts line) in flow px, whatever place they have now: a phone places them by it.
+  // The widths of the label (and the counts line) in flow px, whatever place they have now: a phone places them by them.
   const countsText = c ? `${c.agents} ${c.people} ${c.gaps}` : '';
   useLayoutEffect(() => {
     if (!phone) return;
     const measure = () => {
-      const w = Math.ceil(Math.max(...[zl.current, zc.current].map(el => (el ? oneLine(el) : 0))));
-      setLabelW(old => (old === w ? old : w));
+      const all = [zl.current, zc.current].flatMap(el => (el ? [sizeOf(el)] : []));
+      const line = Math.ceil(Math.max(0, ...all.map(x => x.line))), word = Math.ceil(Math.max(0, ...all.map(x => x.word)));
+      setSize(old => (old.line === line && old.word === word ? old : { line, word }));
     };
     measure();
     document.fonts?.ready.then(measure); // a web font that loads late changes the width
