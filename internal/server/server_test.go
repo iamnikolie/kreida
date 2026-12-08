@@ -604,7 +604,8 @@ func TestOnlyAShareLinkMayBeFramedAndNothingIsSniffed(t *testing.T) {
 
 	// the page opens as the writable editor wherever the path is not a share link's
 	for _, path := range []string{"/", "/?b=pub", "/api/boards", "/api/boards/pub", "/api/health", "/s", "/s/", "/s?b=pub",
-		"/S?b=pub", "/s/?b=pub", "/s/not-a-live-token-000", "/s/" + tok + "/x", "/api/share/" + tok, "/assets/x.js"} {
+		"/S?b=pub", "/s/?b=pub", "/s/not-a-live-token-000", "/s/" + tok + "/x", "/api/share/" + tok, "/assets/x.js",
+		"/s//" + tok + "?b=pub", "/s/./" + tok + "?b=pub", "/s/x/../" + tok + "?b=pub", "/x/../s/" + tok + "?b=pub"} {
 		r := h.get(path)
 		assert.Equal(t, "DENY", r.header.Get("X-Frame-Options"), path)
 		assert.Equal(t, "frame-ancestors 'none'", r.header.Get("Content-Security-Policy"), path)

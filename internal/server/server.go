@@ -207,7 +207,7 @@ func (s *Server) Handler() http.Handler {
 
 		parts := splitPath(r)
 
-		s.headers(w.Header(), parts)
+		s.headers(w.Header(), r)
 
 		switch {
 		case at(parts, 0) == "api" && at(parts, 1) == "share":
@@ -228,15 +228,16 @@ func (s *Server) Handler() http.Handler {
 	})
 }
 
-// headers sets what every response carries: no type sniffing and no referrer. Only the page of a live share link, the
-// exact path /s/<token>, may be shown in another site's frame; every other path refuses it, since the page opens as
-// the owner's writable editor wherever it is not a share link (/s?b=<board> included), and no site may steer clicks on
-// that.
-func (s *Server) headers(h http.Header, parts []string) {
+// headers sets what every response carries: no type sniffing and no referrer. Only the page of a live share link may
+// be shown in another site's frame, and only at the path as sent being exactly /s/<token>: the page opens as the owner's
+// writable editor wherever its raw path is not a share link's (/s?b=<board>, /s//<token>?b=<board>), and no site may
+// steer clicks on that. The raw path is checked, not the segments: splitPath drops empty and dot segments the page
+// does not.
+func (s *Server) headers(h http.Header, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
 
-	if len(parts) == 2 && parts[0] == "s" && s.shares.BoardOf(parts[1]) != "" {
+	if token, ok := strings.CutPrefix(r.URL.EscapedPath(), "/s/"); ok && s.shares.BoardOf(token) != "" {
 		return
 	}
 
