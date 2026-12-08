@@ -16,8 +16,9 @@ const DefaultPort = 7788
 
 var validName = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 
-// ValidName reports whether name may be a board name: word characters, dots and dashes.
-func ValidName(name string) bool { return validName.MatchString(name) }
+// ValidName reports whether name may be a board name: word characters, dots and dashes, and not the dot segment "."
+// or "..": a board's history lives in a directory named after it, and ".." would be kreida's own home.
+func ValidName(name string) bool { return name != "." && name != ".." && validName.MatchString(name) }
 
 // Paths holds the two roots. Home keeps state (history, shares, allow-list, cloud login, pid, log); Dir keeps the boards.
 type Paths struct {

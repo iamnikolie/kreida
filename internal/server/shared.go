@@ -44,6 +44,12 @@ func (s *Server) shared(w http.ResponseWriter, r *http.Request, parts []string) 
 			return
 		}
 
-		writeJSON(w, http.StatusOK, s.boardResponse(name, images.Public))
+		// the client of a share link sees what a card shows, never the command or URL behind it
+		resp := s.boardResponse(name, images.Public)
+		if resp.Board != nil {
+			resp.Board = resp.Board.WithoutLiveSources()
+		}
+
+		writeJSON(w, http.StatusOK, resp)
 	}
 }

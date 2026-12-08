@@ -199,12 +199,15 @@ func (s *Server) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if rec := recover(); rec != nil {
+				// the log has the panic; the caller, who may be on another machine, learns nothing of the inside
 				s.log.Error("handler panic", "path", r.URL.Path, "panic", rec)
-				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": fmt.Sprint(rec)})
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
 			}
 		}()
 
 		parts := splitPath(r)
+
+		s.headers(w.Header(), r)
 
 		switch {
 		case at(parts, 0) == "api" && at(parts, 1) == "share":
@@ -223,6 +226,23 @@ func (s *Server) Handler() http.Handler {
 			s.static(w, r)
 		}
 	})
+}
+
+// headers sets what every response carries: no type sniffing and no referrer. Only the page of a live share link may
+// be shown in another site's frame, and only at the path as sent being exactly /s/<token>: the page opens as the owner's
+// writable editor wherever its raw path is not a share link's (/s?b=<board>, /s//<token>?b=<board>), and no site may
+// steer clicks on that. The raw path is checked, not the segments: splitPath drops empty and dot segments the page
+// does not.
+func (s *Server) headers(h http.Header, r *http.Request) {
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
+
+	if token, ok := strings.CutPrefix(r.URL.EscapedPath(), "/s/"); ok && s.shares.BoardOf(token) != "" {
+		return
+	}
+
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("Content-Security-Policy", "frame-ancestors 'none'")
 }
 
 // health is the body of /api/health; `kreida up` reads it to see which mode the running server is in.

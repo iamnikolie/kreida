@@ -51,13 +51,21 @@ type Value struct {
 // ValueSet is the values of a board's live cards by card id.
 type ValueSet map[string]Value
 
+// PublicError is what a share link or the cloud shows of a failed source. The detail (a command's stderr, a "Command
+// failed: <cmd>" line, an HTTP client error quoting the URL with its query) stays in the owner's editor.
+const PublicError = "the source failed"
+
 // WithoutSource returns a copy that no longer says which command or URL produced each value: clients of a share
-// link see values, never the sources behind them.
+// link and the cloud see values, never the sources behind them, not even inside an error.
 func (vs ValueSet) WithoutSource() ValueSet {
 	out := ValueSet{}
 
 	for id, v := range vs {
 		v.Source = ""
+		if v.Error != nil {
+			v.Error = strp(PublicError)
+		}
+
 		out[id] = v
 	}
 

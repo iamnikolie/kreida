@@ -42,11 +42,7 @@ func Snapshot(p paths.Paths, name string) (Upload, error) {
 		return Upload{}, fmt.Errorf("cloud.Snapshot: invalid board: %w", err)
 	}
 
-	for i := range b.Nodes {
-		if b.Nodes[i].Live != nil {
-			b.Nodes[i].Live.Source = ""
-		}
-	}
+	b = b.WithoutLiveSources()
 
 	set := images.Public(b, p.Dir)
 

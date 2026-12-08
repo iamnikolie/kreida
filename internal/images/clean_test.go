@@ -892,3 +892,15 @@ func TestAGIFWhoseFirstFrameIsSmallerThanItsCanvasIsKept(t *testing.T) {
 		}
 	}
 }
+
+func TestADecoderThatPanicsRefusesThePictureAndTheProcessLivesOn(t *testing.T) {
+	defer images.SetWebPDecoder(func(io.Reader) (image.Image, error) { panic("crafted frame") })()
+
+	// a tail of its own: a cleaned copy of the plain fixture may already sit in the cache
+	f := load(t, append(fixture(t, "meta.webp"), "decoder-panic-tail"...))
+
+	_, err := images.Clean(f)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "its decoder failed: crafted frame")
+	assert.Equal(t, images.Unsupported, images.ReasonOf(err), "refused like any picture it cannot read")
+}

@@ -138,3 +138,15 @@ func TestPNGOfAnUnreachablePageFailsWithoutLeavingAFile(t *testing.T) {
 		assert.FileExists(t, out)
 	}
 }
+
+func TestHTMLNeverCarriesTheSourceOfALiveCard(t *testing.T) {
+	d := data(t, "nodes:\n  a: { live: { cmd: \"cat ~/.secret-cmd\" } }\n  b: { live: { url: \"https://api.example/v1?key=secret-key\", path: data.n } }\n")
+
+	html, err := render.HTML(dist(), d)
+	require.NoError(t, err)
+	assert.NotContains(t, html, "secret-cmd")
+	assert.NotContains(t, html, "secret-key")
+	assert.Contains(t, html, `"path":"data.n"`, "the card keeps its live shape")
+
+	assert.Equal(t, "cmd:cat ~/.secret-cmd", d.Board.Nodes[0].Live.Source, "the caller's board is left as it was")
+}

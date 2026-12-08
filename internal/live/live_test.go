@@ -318,3 +318,15 @@ func TestAnInvalidBoardIsAnError(t *testing.T) {
 	_, err = r.Sources("missing")
 	assert.Error(t, err)
 }
+
+func TestWithoutSourceAlsoHidesWhatAnErrorQuotes(t *testing.T) {
+	stderr, url, ok := "boom: secret-cmd", `Get "https://x.example/v1?key=secret-key": dial tcp: refused`, "42"
+	vs := live.ValueSet{"a": {Source: "cmd:x", Error: &stderr}, "b": {Source: "url:https://x.example/v1?key=secret-key", Error: &url},
+		"c": {Source: "cmd:echo 42", Value: &ok}}
+
+	raw, err := json.Marshal(vs.WithoutSource())
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), "secret")
+	assert.JSONEq(t, `{"a":{"error":"the source failed"},"b":{"error":"the source failed"},"c":{"value":"42"}}`, string(raw))
+	assert.Equal(t, "boom: secret-cmd", *vs["a"].Error, "the owner's set is left as it was")
+}

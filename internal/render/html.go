@@ -49,6 +49,11 @@ func HTML(dist fs.FS, d Data) (string, error) {
 		return "", err
 	}
 
+	// the file is sent to people: a live card goes with its value's shape, never with the command or URL behind it
+	if d.Board != nil {
+		d.Board = d.Board.WithoutLiveSources()
+	}
+
 	if len(d.Pos) == 0 {
 		d.Pos = json.RawMessage("{}")
 	}

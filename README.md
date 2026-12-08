@@ -22,7 +22,7 @@ first run.
 
 ## Build
 
-Install Go 1.24 or later, Node.js 24, and pnpm 10, then run `make build`. The
+Install Go 1.27 or later, Node.js 24, and pnpm 10, then run `make build`. The
 build embeds the web assets in the `kreida` binary.
 
 PNG export uses a local Chromium-based browser.

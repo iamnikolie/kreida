@@ -596,6 +596,32 @@ func TestShareLinkServesOnlyItsBoardReadOnly(t *testing.T) {
 
 // The page of a share link asks for its board with ?lang=<page language> (kreida cloud picks the owner's name by it);
 // the local server has no use for it and answers as it always did.
+func TestOnlyAShareLinkMayBeFramedAndNothingIsSniffed(t *testing.T) {
+	h := start(t)
+	h.put("pub", "title: Pub\n")
+
+	tok, _ := h.shares.Share("pub")
+
+	// the page opens as the writable editor wherever the path is not a share link's
+	for _, path := range []string{"/", "/?b=pub", "/api/boards", "/api/boards/pub", "/api/health", "/s", "/s/", "/s?b=pub",
+		"/S?b=pub", "/s/?b=pub", "/s/not-a-live-token-000", "/s/" + tok + "/x", "/api/share/" + tok, "/assets/x.js",
+		"/s//" + tok + "?b=pub", "/s/./" + tok + "?b=pub", "/s/x/../" + tok + "?b=pub", "/x/../s/" + tok + "?b=pub"} {
+		r := h.get(path)
+		assert.Equal(t, "DENY", r.header.Get("X-Frame-Options"), path)
+		assert.Equal(t, "frame-ancestors 'none'", r.header.Get("Content-Security-Policy"), path)
+		assert.Equal(t, "nosniff", r.header.Get("X-Content-Type-Options"), path)
+		assert.Equal(t, "no-referrer", r.header.Get("Referrer-Policy"), path)
+	}
+
+	for _, path := range []string{"/s/" + tok, "/s/" + tok + "?lang=en"} {
+		r := h.get(path)
+		assert.Equal(t, 200, r.status, path)
+		assert.Empty(t, r.header.Get("X-Frame-Options"), "a client may embed a share link: "+path)
+		assert.Equal(t, "nosniff", r.header.Get("X-Content-Type-Options"), path)
+		assert.Equal(t, "no-referrer", r.header.Get("Referrer-Policy"), path)
+	}
+}
+
 func TestShareLinkIgnoresTheLangQuery(t *testing.T) {
 	h := start(t)
 	h.put("pub", "title: Pub\nnodes: { a: A }\n")
@@ -668,6 +694,47 @@ func TestShareLiveValuesNeverShowTheSource(t *testing.T) {
 	assert.Equal(t, map[string]any{"blocked": true}, m["no"])
 
 	assert.Equal(t, 405, h.do("POST", "/api/share/"+tok+"/live", "").status)
+
+	// nor in the board itself: the card keeps its live shape, without its source
+	r = h.get("/api/share/" + tok)
+	assert.Equal(t, 200, r.status)
+	assert.NotContains(t, r.body, "echo")
+
+	nodes := r.json(t)["board"].(map[string]any)["nodes"].([]any)
+	require.Len(t, nodes, 2)
+	assert.Equal(t, "", nodes[0].(map[string]any)["live"].(map[string]any)["source"])
+
+	// the owner's editor still sees what it runs
+	assert.Contains(t, h.get("/api/boards/pub").body, "cmd:echo hidden-command")
+}
+
+func TestShareLiveErrorsNeverQuoteTheCommandOrTheURL(t *testing.T) {
+	h := start(t)
+	h.put("pub", "nodes:\n  c: { live: { cmd: \"echo secret-stderr >&2; false\" } }\n"+
+		"  q: { live: { cmd: \"exit 3 # secret-cmd\" } }\n"+
+		"  u: { live: { url: \"http://127.0.0.1:1/v1?key=secret-key\" } }\n")
+
+	allow := `[{"board":"pub","source":"cmd:echo secret-stderr >&2; false","at":"2026-01-01T00:00:00.000Z"},` +
+		`{"board":"pub","source":"cmd:exit 3 # secret-cmd","at":"2026-01-01T00:00:00.000Z"},` +
+		`{"board":"pub","source":"url:http://127.0.0.1:1/v1?key=secret-key","at":"2026-01-01T00:00:00.000Z"}]`
+	require.NoError(t, os.WriteFile(h.paths.AllowFile(), []byte(allow), 0o600))
+
+	tok, _ := h.shares.Share("pub")
+
+	// the owner's editor keeps the detail
+	own := h.get("/api/boards/pub/live").body
+	assert.Contains(t, own, "secret-stderr")
+	assert.Contains(t, own, "secret-cmd")
+	assert.Contains(t, own, "secret-key")
+
+	r := h.get("/api/share/" + tok + "/live")
+	assert.Equal(t, 200, r.status)
+	assert.NotContains(t, r.body, "secret")
+
+	m := r.json(t)
+	for _, id := range []string{"c", "q", "u"} {
+		assert.Equal(t, "the source failed", m[id].(map[string]any)["error"], id)
+	}
 }
 
 func TestLiveOfABoardThatDoesNotParseIs500(t *testing.T) {

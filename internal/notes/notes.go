@@ -36,7 +36,16 @@ type Note struct {
 	Step     int    `json:"step,omitempty"`
 	Resolved string `json:"resolved,omitempty"`
 	Board    string `json:"board,omitempty"`
+	// From says who wrote it, where notes and cloud comments are listed together: FromOwner for a note left on this
+	// machine, FromViewer for a comment a viewer of a published board left. The file does not keep it.
+	From string `json:"from,omitempty"`
 }
+
+// Who wrote a note, as Note.From says it.
+const (
+	FromOwner  = "owner"
+	FromViewer = "viewer"
+)
 
 // file is <board>.notes.json. Next is the number of the next id: ids are n1, n2, … and never reused.
 type file struct {
