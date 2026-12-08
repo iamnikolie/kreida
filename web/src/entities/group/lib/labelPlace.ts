@@ -4,12 +4,19 @@ export const LABEL_EDGE = 16;
 /**
  * How a phone shows a group's label, in the group's own px:
  * - `line`: on one line at its own width, centred at `at` (from the group's left edge);
- * - `wrap`: wrapped inside `left`..`right` (px kept clear from each side of the group), as a label too long for the
- *   screen wraps over the whole group off a phone;
+ * - `wrap`: wrapped inside `left`..`right` (px kept clear from each side of the group), at most WRAP_LINES lines so
+ *   it stays in the room the layout keeps above the cards, and the counts line goes under it;
  * - `hide`: the part of the group on the screen is narrower than the label's longest word, so no label rather than one
  *   past the screen's edge;
  * - null: as off a phone, centred over the whole group.
  */
+/** A wrapped label takes at most this many lines of LABEL_LINE px from LABEL_TOP: 16 + 2 x 14 = 44, inside a group's
+ * header room (48 px, 64 with a counts line; zone.css .zl/.zc, layout.ts). The rest is cut with an ellipsis. */
+export const WRAP_LINES = 2, LABEL_LINE = 14, LABEL_TOP = 16, COUNTS_GAP = 3;
+
+/** Where the counts line goes under a label that ends at `bottom` px from the group's top: never above its own place. */
+export const countsTop = (bottom: number): number => Math.max(33, Math.ceil(bottom) + COUNTS_GAP);
+
 export type LabelPlace = { mode: 'line'; at: number } | { mode: 'wrap'; left: number; right: number } | { mode: 'hide' } | null;
 
 /** A label's widths in flow px: on one line, and of its longest word (what it cannot wrap below). */
@@ -34,7 +41,7 @@ export function labelPlace(width: number, x: number, [tx, , zoom]: readonly [num
     if (whole) return label <= width ? null : { mode: 'line', at: Math.min(Math.max(width / 2, sLo + label / 2), sHi - label / 2) };
     if (hi - lo >= label) return { mode: 'line', at: (lo + hi) / 2 };
   }
-  if (whole) return null; // the group wraps it inside itself, and the whole group is on the screen
+  if (whole) return label <= width ? null : { mode: 'wrap', left: 0, right: 0 }; // wrapped over the whole group, all on the screen
   if (hi - lo >= word) return { mode: 'wrap', left: lo, right: width - hi };
   return { mode: 'hide' };
 }

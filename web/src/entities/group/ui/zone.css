@@ -6,6 +6,12 @@
 .zone.k-p2 { border-style: dashed; background: transparent; }
 .react-flow__node-zone.selected .zone { border-color: var(--edge); }
 
+/* a phone wraps a label too long for what shows of its group (labelPlace): two lines at most, cut with an ellipsis,
+   and its counts line on one line under it, so neither runs into the other or into the cards */
+.zone .zl.wrap { line-height: 14px; overflow-wrap: anywhere; }
+.zone .zl.wrap .zt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.zone .zc.wrap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* a group's counts (counts: true): one quiet line under its label */
 .zone .zc { position: absolute; top: 33px; left: 0; right: 0; text-align: center; font-size: 11.5px; line-height: 14px; color: var(--muted); }
 .zone .zc b { font-weight: 600; color: var(--warn); }

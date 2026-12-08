@@ -4,7 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import type { Dir } from '@shared/api';
 import { SIDES, safeInsets, useBoardActions, useBoardT, usePhone } from '@shared/lib';
 import { RoughBox } from '@shared/ui';
-import { LABEL_EDGE, labelPlace, type LabelSize } from '../lib/labelPlace';
+import { countsTop, LABEL_EDGE, labelPlace, type LabelSize } from '../lib/labelPlace';
 import './zone.css';
 
 export type ZoneData = {
@@ -19,7 +19,7 @@ export type ZoneData = {
 function placeStyle(key: string): CSSProperties | undefined {
   const [mode, a, b] = key.split(' ');
   if (mode === 'line') return { left: +a, right: 'auto', width: 'max-content', whiteSpace: 'nowrap', transform: 'translateX(-50%)' };
-  if (mode === 'wrap') return { left: +a, right: +b, overflowWrap: 'anywhere' };
+  if (mode === 'wrap') return { left: +a, right: +b };
   if (mode === 'hide') return { visibility: 'hidden' };
   return undefined;
 }
@@ -48,7 +48,8 @@ export const Zone = memo(function Zone({ id, data, width = 0, height = 0, positi
     const p = phone ? labelPlace(width, positionAbsoluteX, s.transform, s.width, size, side) : null;
     return !p ? '' : p.mode === 'line' ? `line ${Math.round(p.at)}` : p.mode === 'wrap' ? `wrap ${Math.round(p.left)} ${Math.round(p.right)}` : 'hide';
   });
-  const place = placeStyle(key);
+  const place = placeStyle(key), wraps = key.startsWith('wrap');
+  const [zcTop, setZcTop] = useState<number | null>(null);
   const { fold } = useBoardActions();
   const t = useBoardT();
   const folds = data.foldable && !data.lane && fold;
@@ -67,14 +68,19 @@ export const Zone = memo(function Zone({ id, data, width = 0, height = 0, positi
     measure();
     document.fonts?.ready.then(measure); // a web font that loads late changes the width
   }, [phone, data.label, countsText]);
+  // A wrapped label is two lines tall: the counts line goes under it, not over its second line.
+  useLayoutEffect(() => {
+    const el = zl.current, top = wraps && el && zc.current ? countsTop(el.offsetTop + el.offsetHeight) : null;
+    setZcTop(old => (old === top ? old : top));
+  }, [wraps, key, size, countsText]);
   return (
     <div className={`zone ${data.kind ? `k-${data.kind}` : ''} ${data.lane ? 'lane' : ''} ${data.column ? 'column' : ''} ${data.band ? 'band' : ''}`}>
       {data.sketch && width > 0 && <RoughBox w={width} h={height} r={data.lane ? 16 : 22} id={id} dashed={data.kind === 'p2'} />}
       <Handle type="target" position={inPos} />
       {folds
-        ? <button ref={zl} className="zl fold nodrag" title={t.t('fold.close')} style={place} onClick={() => folds(id)}>{data.label}<ChevronDown size={13} strokeWidth={2.4} /></button>
-        : <div ref={zl} className="zl" style={place}>{data.label}</div>}
-      {counts.length > 0 && <div ref={zc} className="zc" style={place}>{counts}</div>}
+        ? <button ref={zl} className={`zl fold nodrag${wraps ? ' wrap' : ''}`} title={t.t('fold.close')} style={place} onClick={() => folds(id)}><span className="zt">{data.label}</span><ChevronDown size={13} strokeWidth={2.4} /></button>
+        : <div ref={zl} className={`zl${wraps ? ' wrap' : ''}`} title={wraps ? data.label : undefined} style={place}><span className="zt">{data.label}</span></div>}
+      {counts.length > 0 && <div ref={zc} className={`zc${wraps ? ' wrap' : ''}`} style={zcTop == null ? place : { ...place, top: zcTop }}>{counts}</div>}
       <Handle type="source" position={outPos} />
     </div>
   );

@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { labelPlace, LABEL_EDGE, type LabelSize } from '@entities/group';
+import { countsTop, labelPlace, LABEL_EDGE, LABEL_LINE, LABEL_TOP, WRAP_LINES, type LabelSize } from '@entities/group';
+import { COUNTS_LINE } from '../src/entities/board/lib/counts';
 import { stepViewport, PHONE_PAD } from '@features/fit-view/lib/phone';
 
 const view = 393; // iPhone 15, portrait
@@ -32,7 +33,8 @@ describe('a group label on a phone', () => {
           for (let left = -width * zoom; left < view; left += 3) { // the group's left edge on the screen, px by px
             const t: [number, number, number] = [left, 64, zoom];
             const box = labelBox(0, width, t, size), p = labelPlace(width, 0, t, view, size);
-            if (p?.mode === 'wrap') expect((width - p.right - p.left) * zoom, 'a wrapped label holds its longest word').toBeGreaterThanOrEqual(size.word * zoom - 0.01);
+            // a cut group's label wraps only where its longest word fits (a whole group breaks a longer word, overflow-wrap)
+            if (p?.mode === 'wrap' && (p.left > 0 || p.right > 0)) expect((width - p.right - p.left) * zoom, 'a wrapped label holds its longest word').toBeGreaterThanOrEqual(size.word * zoom - 0.01);
             if (!box || !onScreen(0, width, t)) continue;
             expect(box.from, `zoom ${zoom} width ${width} label ${size.line}/${size.word} left ${left}`).toBeGreaterThanOrEqual(LABEL_EDGE - 0.01);
             expect(box.to, `zoom ${zoom} width ${width} label ${size.line}/${size.word} left ${left}`).toBeLessThanOrEqual(view - LABEL_EDGE + 0.01);
@@ -80,7 +82,7 @@ describe('a group label on a phone', () => {
   it('wraps a label longer than the screen inside it, as off a phone', () => {
     // 'Контроль качества и согласование результатов проверки данных' at 11.5 px uppercase is ~495 px on one line
     const long = 495;
-    expect(labelPlace(300, 0, [40, 64, 1], view, sz(long))).toBeNull(); // the whole group shows: it wraps over the group
+    expect(labelPlace(300, 0, [40, 64, 1], view, sz(long))).toEqual({ mode: 'wrap', left: 0, right: 0 }); // wraps over the whole group
     const box = labelBox(0, 300, [40, 64, 1], sz(long))!;
     expect(box).toEqual({ from: 40, to: 340 });
     const cut = labelPlace(1000, 0, [16, 64, 1], view, sz(long)); // a group running off the right side
@@ -106,9 +108,27 @@ describe('a group label on a phone', () => {
     expect(labelPlace(160, 0, t, view, sz(495))).toEqual({ mode: 'wrap', left: 0, right: 2 });
   });
 
-  // A guard on the wiring, not a layout test: the label, the folding header and the counts line all take the place.
+  it('a wrapped label and the counts line under it stay in the room the layout keeps above the cards', () => {
+    const bottom = LABEL_TOP + WRAP_LINES * LABEL_LINE, header = 48; // layout.ts: elk.padding top 48, + COUNTS_LINE with counts
+    expect(bottom).toBeLessThanOrEqual(header);
+    expect(countsTop(bottom)).toBeGreaterThanOrEqual(bottom); // the counts line starts under the label's last line
+    expect(countsTop(bottom) + LABEL_LINE).toBeLessThanOrEqual(header + COUNTS_LINE);
+    expect(countsTop(LABEL_TOP + LABEL_LINE)).toBe(33); // a one-line label keeps the counts line where zone.css puts it
+  });
+
+  it('zone.css clamps a wrapped label to WRAP_LINES lines of LABEL_LINE px and keeps its counts on one line', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../src/entities/group/ui/zone.css'), 'utf8').replace(/\s+/g, ' ');
+    expect(css).toContain(`.zone .zl.wrap { line-height: ${LABEL_LINE}px;`);
+    expect(css).toContain(`-webkit-line-clamp: ${WRAP_LINES}; line-clamp: ${WRAP_LINES};`);
+    expect(css).toContain('.zone .zc.wrap { white-space: nowrap;');
+    expect(css).toContain(`.zone .zl { position: absolute; top: ${LABEL_TOP}px;`);
+  });
+
+  // A guard on the wiring, not a layout test: the label, the folding header and the counts line all take the place,
+  // and the counts line goes under a wrapped label.
   it('Zone places the label, the folding header and the counts line', () => {
     const zone = fs.readFileSync(path.resolve(__dirname, '../src/entities/group/ui/Zone.tsx'), 'utf8');
-    expect(zone.match(/className="z[lc][^"]*"[^>]*style=\{place\}/g)?.length).toBe(3);
+    expect(zone.match(/className=\{?[`"]z[lc][^>]*style=\{place\}/g)?.length).toBe(2);
+    expect(zone).toMatch(/className=\{`zc[^>]*style=\{zcTop == null \? place : \{ \.\.\.place, top: zcTop \}\}/);
   });
 });
