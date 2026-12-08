@@ -5,9 +5,11 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/iamnikolie/kreida/internal/cloud"
 	"github.com/iamnikolie/kreida/internal/live"
@@ -64,6 +66,8 @@ func TestErrorTextComesFromMessageThenError(t *testing.T) {
 		"message wins":    {400, `{"message":"from message","error":"from error"}`, "from message"},
 		"no json":         {502, `<html>bad gateway</html>`, "bad gateway"},
 		"empty":           {401, ``, "unauthorized"},
+		"terminal codes": {400, `{"message":"\u001b]0;pwned\u0007bad\u001b[2J\r\nline\ttwo \u202egnp.exe\u200b"}`,
+			"]0;pwnedbad[2J line two gnp.exe"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFake(t)
@@ -79,6 +83,17 @@ func TestErrorTextComesFromMessageThenError(t *testing.T) {
 			assert.NotContains(t, err.Error(), token)
 		})
 	}
+}
+
+// Printable drops what a terminal would act on or hide, keeps the words, and cuts a long text.
+func TestPrintableKeepsWordsAndDropsWhatATerminalActsOn(t *testing.T) {
+	assert.Equal(t, "plain text, ünïcode", cloud.Printable("plain text, ünïcode"))
+	assert.Equal(t, "a b", cloud.Printable("a\x00\x1b\x7f \x9b\n b"))
+	assert.Equal(t, "bad", cloud.Printable("b\xffad"), "a byte that is no character")
+
+	long := cloud.Printable(strings.Repeat("x", 2000))
+	assert.Equal(t, 501, utf8.RuneCountInString(long))
+	assert.True(t, strings.HasSuffix(long, "…"))
 }
 
 func TestRateLimitCarriesRetryAfter(t *testing.T) {

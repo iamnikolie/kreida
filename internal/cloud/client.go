@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/iamnikolie/kreida/internal/images"
 	"github.com/iamnikolie/kreida/internal/live"
@@ -238,7 +240,7 @@ func (c *Client) do(ctx context.Context, method, path, contentType string, body 
 // failure turns an error answer into an APIError, or a RateLimitError for a 429. The text is the body's `message`
 // (the cloud's responder shape), else its `error`, else the status text.
 func failure(resp *http.Response, data []byte, errorFirst bool) error {
-	msg := errorText(data, errorFirst)
+	msg := Printable(errorText(data, errorFirst))
 	if msg == "" {
 		msg = strings.ToLower(http.StatusText(resp.StatusCode))
 	}
@@ -277,6 +279,37 @@ func errorText(data []byte, errorFirst bool) string {
 	}
 
 	return cmp.Or(b.Message, b.Error)
+}
+
+// maxMessage is how much of a server's error text is kept, in runes.
+const maxMessage = 500
+
+// Printable is a server's text made safe for a terminal: control characters (an escape sequence's ESC among them) and the
+// invisible ones that reorder or hide text (bidi overrides, zero-width marks) are dropped, line breaks and tabs become
+// spaces, runs of blanks one, and it is cut to maxMessage runes.
+func Printable(s string) string {
+	var b strings.Builder
+
+	n := 0
+
+	for _, r := range s {
+		switch {
+		case r == '\n' || r == '\r' || r == '\t':
+			r = ' '
+		case r == utf8.RuneError, unicode.IsControl(r), unicode.Is(unicode.Cf, r):
+			continue
+		}
+
+		if n++; n > maxMessage {
+			b.WriteString("…")
+
+			break
+		}
+
+		b.WriteRune(r)
+	}
+
+	return strings.Join(strings.Fields(b.String()), " ")
 }
 
 // retryAfter reads a Retry-After header: seconds, or an HTTP date. Zero when absent or unreadable.

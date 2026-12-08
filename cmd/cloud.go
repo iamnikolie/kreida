@@ -44,10 +44,10 @@ func newCloudCmd(a *App) *cobra.Command {
 }
 
 func newCloudLoginCmd(a *App) *cobra.Command {
-	var token, url string
+	var token, tokenFile, url string
 
 	c := &cobra.Command{
-		Use: "login [--token kc_…] [--url …]", Short: "Log in to your own compatible server",
+		Use: "login [--token - | --token-file path] [--url …]", Short: "Log in to your own compatible server",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rt, err := a.peek()
@@ -75,6 +75,11 @@ func newCloudLoginCmd(a *App) *cobra.Command {
 			}
 
 			cfg := cloud.Config{URL: base}
+
+			token, err = loginToken(a, token, tokenFile)
+			if err != nil {
+				return err
+			}
 
 			if token != "" {
 				if !strings.HasPrefix(token, "kc_") {
@@ -113,16 +118,68 @@ func newCloudLoginCmd(a *App) *cobra.Command {
 				return err
 			}
 
-			fmt.Fprintf(a.Out, "logged in as %s (%s)\n", cfg.Email, base)
+			fmt.Fprintf(a.Out, "logged in as %s (%s)\n", cloud.Printable(cfg.Email), base)
 
 			return nil
 		},
 	}
 
-	c.Flags().StringVar(&token, "token", "", "use a token issued by your server instead of device login")
+	c.Flags().StringVar(&token, "token", "", "use a token issued by your server instead of device login; - reads it from stdin")
+	c.Flags().StringVar(&tokenFile, "token-file", "", "read the token issued by your server from this file")
 	c.Flags().StringVar(&url, "url", "", "your server URL (required on first login unless $"+cloud.EnvURL+" is set)")
 
 	return c
+}
+
+// loginToken is the token a login was given: read from stdin for --token -, from the file of --token-file, or as typed
+// on the command line, which still works but is said to land in the shell's history and the process list. Empty: none
+// was given, and the login is the device one.
+func loginToken(a *App, token, file string) (string, error) {
+	switch {
+	case token != "" && file != "":
+		return "", fmt.Errorf("give the token with --token or --token-file, not both")
+	case token == "-":
+		if a.In == nil {
+			return "", fmt.Errorf("--token -: no stdin to read the token from")
+		}
+
+		return readToken(a.In, "stdin")
+	case file != "":
+		f, err := os.Open(file)
+		if err != nil {
+			return "", fmt.Errorf("--token-file: %w", err)
+		}
+		defer f.Close()
+
+		return readToken(f, file)
+	case token != "":
+		fmt.Fprintln(a.Err, "kreida: a token on the command line stays in the shell's history and shows in the process list; "+
+			"next time pipe it in with --token - or use --token-file")
+	}
+
+	return token, nil
+}
+
+// maxTokenSize bounds what readToken takes: a token is a short line.
+const maxTokenSize = 4 << 10
+
+// readToken is the token on the first line of r, its blanks trimmed.
+func readToken(r io.Reader, from string) (string, error) {
+	data, err := io.ReadAll(io.LimitReader(r, maxTokenSize+1))
+	if err != nil {
+		return "", fmt.Errorf("token from %s: %w", from, err)
+	}
+
+	if len(data) > maxTokenSize {
+		return "", fmt.Errorf("token from %s: longer than %d bytes", from, maxTokenSize)
+	}
+
+	line, _, _ := strings.Cut(string(data), "\n")
+	if line = strings.TrimSpace(line); line == "" {
+		return "", fmt.Errorf("token from %s: empty", from)
+	}
+
+	return line, nil
 }
 
 // keepPublished is the published list that survives a new login: the same owner on the same cloud keeps it, another
@@ -148,7 +205,7 @@ func deviceLogin(ctx context.Context, a *App, base string) (string, error) {
 	}
 
 	tok, err := cl.Login(ctx, host, func(d cloud.Device) {
-		fmt.Fprintf(a.Out, "open  %s\ncode  %s\n", d.VerificationURL, d.UserCode)
+		fmt.Fprintf(a.Out, "open  %s\ncode  %s\n", cloud.Printable(d.VerificationURL), cloud.Printable(d.UserCode))
 		fmt.Fprintf(a.Err, "waiting for the approval in the browser (the code is good for %d min); Ctrl-C to cancel\n", max(d.ExpiresIn/60, 1))
 	}, a.Wait)
 	if err != nil {
@@ -203,7 +260,7 @@ func newCloudStatusCmd(a *App) *cobra.Command {
 				return nil
 			}
 
-			fmt.Fprintf(a.Out, "cloud      %s\nuser       %s\npublished  %s\n", cfg.URL, cfg.Email, listOrNone(cfg.Published))
+			fmt.Fprintf(a.Out, "cloud      %s\nuser       %s\npublished  %s\n", cfg.URL, cloud.Printable(cfg.Email), listOrNone(cfg.Published))
 
 			return nil
 		},
@@ -227,14 +284,16 @@ func linkLine(l cloud.Link) string {
 	}
 
 	if l.ExpiresAt != nil && *l.ExpiresAt != "" {
-		notes = append(notes, "expires "+*l.ExpiresAt)
+		notes = append(notes, "expires "+cloud.Printable(*l.ExpiresAt))
 	}
 
+	// The link and its expiry are the server's words, printed to a terminal.
+	link := cloud.Printable(l.URL)
 	if len(notes) == 0 {
-		return l.URL
+		return link
 	}
 
-	return l.URL + " (" + strings.Join(notes, ", ") + ")"
+	return link + " (" + strings.Join(notes, ", ") + ")"
 }
 
 func newPublishCmd(a *App) *cobra.Command {
