@@ -26,12 +26,13 @@ function placeStyle(key: string): CSSProperties | undefined {
 
 /** An element's widths in layout (flow) px: on one line, and of its longest word (min-content); its place is put back. */
 function sizeOf(el: HTMLElement): LabelSize {
-  const { width, whiteSpace, right } = el.style;
-  Object.assign(el.style, { width: 'max-content', whiteSpace: 'nowrap', right: 'auto' });
+  // overflow-wrap: normal for the read: a wrapped label breaks anywhere (zone.css), which would make min-content one letter
+  const { width, whiteSpace, right, overflowWrap } = el.style;
+  Object.assign(el.style, { width: 'max-content', whiteSpace: 'nowrap', right: 'auto', overflowWrap: 'normal' });
   const line = el.offsetWidth;
   Object.assign(el.style, { width: 'min-content', whiteSpace: 'normal' });
   const word = el.offsetWidth;
-  Object.assign(el.style, { width, whiteSpace, right });
+  Object.assign(el.style, { width, whiteSpace, right, overflowWrap });
   return { line, word };
 }
 

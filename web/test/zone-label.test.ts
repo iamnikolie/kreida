@@ -129,6 +129,7 @@ describe('a group label on a phone', () => {
   it('Zone places the label, the folding header and the counts line', () => {
     const zone = fs.readFileSync(path.resolve(__dirname, '../src/entities/group/ui/Zone.tsx'), 'utf8');
     expect(zone.match(/className=\{?[`"]z[lc][^>]*style=\{place\}/g)?.length).toBe(2);
+    expect(zone).toContain("overflowWrap: 'normal' });"); // the longest word is read without overflow-wrap: anywhere
     expect(zone).toMatch(/className=\{`zc[^>]*style=\{zcTop == null \? place : \{ \.\.\.place, top: zcTop \}\}/);
   });
 });
