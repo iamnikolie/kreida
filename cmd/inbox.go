@@ -57,7 +57,7 @@ func newInboxCmd(a *App) *cobra.Command {
 				}
 
 				for _, n := range local {
-					n.Board = board
+					n.Board, n.From = board, notes.FromOwner
 					list = append(list, n)
 				}
 			}
@@ -151,7 +151,7 @@ func waitInbox(ctx context.Context, a *App, rt session, name string, wait, all, 
 
 		if fresh := w.Poll(); len(fresh) > 0 {
 			for i := range fresh {
-				fresh[i].Board = name
+				fresh[i].Board, fresh[i].From = name, notes.FromOwner
 			}
 
 			if asJSON {
@@ -194,17 +194,24 @@ func cloudComments(ctx context.Context, rt session, name string, all bool) ([]no
 		return nil, err
 	}
 
+	var comments []notes.Note
+
 	if name == "" {
-		return cl.AllComments(ctx, all)
+		comments, err = cl.AllComments(ctx, all)
+	} else {
+		comments, err = cl.Comments(ctx, name, all)
+		if cloud.IsStatus(err, 404) {
+			return nil, nil
+		}
+
+		for i := range comments {
+			comments[i].Board = name
+		}
 	}
 
-	comments, err := cl.Comments(ctx, name, all)
-	if cloud.IsStatus(err, 404) {
-		return nil, nil
-	}
-
+	// whatever the cloud says of its author, a comment is a viewer's word, never the owner's
 	for i := range comments {
-		comments[i].Board = name
+		comments[i].From = notes.FromViewer
 	}
 
 	return comments, err
@@ -229,7 +236,11 @@ func printNote(a *App, n notes.Note) {
 		node = "board"
 	}
 
-	if author == "" {
+	// a viewer's comment says so in its header, whatever name it came with: a request to weigh, not the owner's word
+	switch {
+	case n.From == notes.FromViewer:
+		author = strings.TrimSpace("viewer " + author)
+	case author == "":
 		author = "you"
 	}
 
