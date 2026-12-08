@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -157,10 +158,42 @@ func TestBinaryEndToEnd(t *testing.T) {
 	code, _ = get(t, base+"/api/share/"+token)
 	assert.Equal(t, 404, code)
 
+	// a link with a lifetime says when it ends, and stops opening once it has
+	out, err = kreida("", "share", "pub", "--for", "1h")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, "(expires ")
+	assert.Contains(t, out, "; kreida unshare pub revokes it sooner)")
+
+	lines = strings.Split(strings.TrimSpace(out), "\n")
+	token = strings.TrimPrefix(lines[0], base+"/s/")
+
+	out, err = kreida("", "shares")
+	require.NoError(t, err)
+	assert.Contains(t, out, "  expires ")
+
+	shares := filepath.Join(home, "shares.json")
+	data, err := os.ReadFile(shares)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(shares, regexp.MustCompile(`"expires": "[^"]+"`).ReplaceAll(data, []byte(`"expires": "2000-01-01T00:00:00.000Z"`)), 0o600))
+
+	code, _ = get(t, base+"/api/share/"+token)
+	assert.Equal(t, 404, code, "an expired link opens nothing")
+
+	out, err = kreida("", "shares")
+	require.NoError(t, err)
+	assert.Contains(t, out, "  expired 2000-01-01T00:00:00.000Z")
+
+	_, err = kreida("", "share", "pub", "--for", "soon")
+	require.Error(t, err)
+
+	_, err = kreida("", "unshare", "pub")
+	require.NoError(t, err)
+
 	// `up --lan` restarts the server in LAN mode and plain `up` goes back to local only
 	out, err = kreida("", "up", "--lan")
 	require.NoError(t, err, out)
 	assert.True(t, strings.HasPrefix(out, base+"\nLAN: share links only — "), out)
+	assert.Contains(t, out, "warning: on the LAN the link travels as plain HTTP", "LAN mode says links go out unencrypted")
 
 	_, body = get(t, base+"/api/health")
 	assert.Contains(t, body, `"lan":true`)
@@ -219,7 +252,7 @@ func TestBinaryPublishesToTheCloudAndTheServerKeepsItInSync(t *testing.T) {
 
 	t.Cleanup(func() { _, _ = kreida("", "down") })
 
-	out, err := kreida("", "cloud", "login", "--token", cloudToken, "--url", f.srv.URL)
+	out, err := kreida(cloudToken+"\n", "cloud", "login", "--token", "-", "--url", f.srv.URL)
 	require.NoError(t, err, out)
 	assert.Equal(t, "logged in as me@example.com ("+f.srv.URL+")\n", out)
 

@@ -170,6 +170,39 @@ func TestCloudLoginWithATokenStatusAndLogout(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(e.home, "cloud.json"))
 }
 
+// A token piped in with --token - or read from --token-file never sits on the command line; one typed there still works,
+// with a word that it does not stay private.
+func TestCloudLoginReadsTheTokenFromStdinOrAFile(t *testing.T) {
+	e, f := cloudEnv(t)
+
+	out, errOut, err := e.run(cloudToken+"\n", "cloud", "login", "--token", "-", "--url", f.srv.URL)
+	require.NoError(t, err)
+	assert.Equal(t, "logged in as me@example.com ("+f.srv.URL+")\n", out)
+	assert.Empty(t, errOut, "no warning for a token from stdin")
+	assert.Equal(t, cloudToken, e.cloudJSON()["token"])
+
+	file := filepath.Join(t.TempDir(), "token")
+	require.NoError(t, os.WriteFile(file, []byte("  "+cloudToken+"  \n"), 0o600))
+	_, errOut, err = e.run("", "cloud", "login", "--token-file", file, "--url", f.srv.URL)
+	require.NoError(t, err)
+	assert.Empty(t, errOut)
+	assert.Equal(t, cloudToken, e.cloudJSON()["token"])
+
+	_, errOut, err = e.run("", "cloud", "login", "--token", cloudToken, "--url", f.srv.URL)
+	require.NoError(t, err)
+	assert.Contains(t, errOut, "stays in the shell's history")
+	assert.NotContains(t, errOut, cloudToken)
+
+	assert.Equal(t, "token from stdin: empty", e.fail("\n", "cloud", "login", "--token", "-", "--url", f.srv.URL))
+	assert.Equal(t, "give the token with --token or --token-file, not both",
+		e.fail("", "cloud", "login", "--token", "-", "--token-file", file, "--url", f.srv.URL))
+	assert.Contains(t, e.fail("", "cloud", "login", "--token-file", filepath.Join(t.TempDir(), "none"), "--url", f.srv.URL),
+		"--token-file:")
+
+	msg := e.fail("kc_wrong\n", "cloud", "login", "--token", "-", "--url", f.srv.URL)
+	assert.Equal(t, "token not accepted: cloud: bad token (HTTP 401)", msg)
+}
+
 func TestCloudLoginRefusesABadTokenAndABadURL(t *testing.T) {
 	e, f := cloudEnv(t)
 

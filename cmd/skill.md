@@ -52,7 +52,10 @@ After import, read the YAML and tidy it (kinds, 2–5 word titles) — Mermaid h
 Client link: `kreida share <name>` prints a read-only URL that follows every change live (no editing, no
 other boards). It works on this machine only. `--lan` restarts the server so the link opens from other machines
 on the network — those reach share links only, never the editor or other boards. Do this only when the user asks for it.
-`kreida unshare <name>` revokes the link; `kreida up` goes back to local-only.
+`kreida unshare <name>` revokes the link; `kreida up` goes back to local-only. `--for 12h` or `--for 7d` makes the link
+stop working after that long (sharing again with `--for` moves the end, without it keeps it; an expired board gets a new
+token). On the LAN the link travels as plain HTTP, so anyone on that network who sees it can open the board; kreida says
+so on stderr. `kreida shares` lists each link with its expiry.
 
 Source material can include transcripts, briefs, and existing documentation. Use material appropriate for the audience.
 
