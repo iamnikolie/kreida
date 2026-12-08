@@ -13,12 +13,45 @@ import (
 
 const lockDemo = "title: Lock\nnodes:\n  a: Original A\n  b: Original B\n"
 
-// While the test holds the board's lock, card and set both wait for it; once it is released they run one after the
-// other, never interleaved. A whole-board set that runs after card replaces the board by design, but then card's
-// version is in the history: what must never happen is card's stale write over set's edit.
+// waitingAtLock makes every boardlock.Lock that finds a board's lock held say so on the channel it returns.
+func waitingAtLock(t *testing.T) <-chan string {
+	t.Helper()
+
+	waiting := make(chan string, 16)
+	boardlock.Waiting = func(name string) {
+		select {
+		case waiting <- name:
+		default:
+		}
+	}
+
+	t.Cleanup(func() { boardlock.Waiting = nil })
+
+	return waiting
+}
+
+// heldAtLock returns once the writer that is to finish on done is held at the board's lock; a writer that finishes
+// first wrote while the test held the lock, and fails the test.
+func heldAtLock(t *testing.T, writer string, waiting <-chan string, done <-chan error) {
+	t.Helper()
+
+	select {
+	case name := <-waiting:
+		require.Equal(t, "b", name)
+	case err := <-done:
+		t.Fatalf("%s finished while the test held the board's lock (err %v): it did not wait for the lock", writer, err)
+	}
+}
+
+// While the test holds the board's lock, card and set both reach it and wait there; once it is released they run one
+// after the other, never interleaved. A whole-board set that runs after card replaces the board by design, but then
+// card's version is in the history: what must never happen is card's stale write over set's edit. A writer that skips
+// the lock finishes before it is seen waiting, which fails the test on every run.
 func TestCardAndSetShareTheBoardLock(t *testing.T) {
 	e := newEnv(t)
 	e.ok(lockDemo, "set", "b")
+
+	waiting := waitingAtLock(t)
 
 	unlock, err := boardlock.Lock(e.home, "b")
 	require.NoError(t, err)
@@ -26,12 +59,15 @@ func TestCardAndSetShareTheBoardLock(t *testing.T) {
 	cardDone, setDone := make(chan error, 1), make(chan error, 1)
 
 	go func() { _, _, err := e.run("a: Edited A\n", "card", "b", "a"); cardDone <- err }()
+	heldAtLock(t, "card", waiting, cardDone)
+
 	go func() {
 		_, _, err := e.run(strings.Replace(lockDemo, "b: Original B", "b: Human edit", 1), "set", "b")
 		setDone <- err
 	}()
+	heldAtLock(t, "set", waiting, setDone)
 
-	// neither writes while the lock is held: whatever order they take, the board text read here is the one they meet
+	// both are held at the lock, so the board is the one they meet
 	assert.Equal(t, lockDemo, e.board("b"))
 	unlock()
 
