@@ -23,6 +23,8 @@ export function useGraph({ resp, name, phone, folds, onShown, onError }: Options
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
+  /** The board the nodes were laid out from: null until the first layout is done, so an empty board's layout counts as done. */
+  const [laid, setLaid] = useState<Board | null>(null);
   /** Saved positions: from the response, then updated by drags (features/move-card). */
   const pos = useRef<Pos>({});
   const prev = useRef<{ name: string; sig: Signatures } | null>(null);
@@ -34,7 +36,7 @@ export function useGraph({ resp, name, phone, folds, onShown, onError }: Options
     if (!resp?.board) {
       // A share link that answers without a board is off (revoked, expired): drop what it showed. The editor
       // keeps the last good layout while a YAML edit is broken.
-      if (resp && mode === 'share') { setNodes([]); setEdges([]); prev.current = null; shown.current = ''; }
+      if (resp && mode === 'share') { setNodes([]); setEdges([]); setLaid(null); prev.current = null; shown.current = ''; }
       return;
     }
     if (!name) return;
@@ -54,6 +56,7 @@ export function useGraph({ resp, name, phone, folds, onShown, onError }: Options
       if (!current) return;
       setNodes(r.nodes);
       setEdges(r.edges);
+      setLaid(b);
       const key = `${name}${phone ? ':phone' : ''}:${r.nodes.map(n => n.id).join(',')}`;
       if (key !== shown.current) {
         const first = !shown.current; shown.current = key;
@@ -64,5 +67,5 @@ export function useGraph({ resp, name, phone, folds, onShown, onError }: Options
   }, [resp, phone, folds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onNodesChange = useCallback((c: NodeChange[]) => setNodes(ns => applyNodeChanges(c, ns)), []);
-  return { nodes, edges, fresh, pos, onNodesChange };
+  return { nodes, edges, laid, fresh, pos, onNodesChange };
 }

@@ -94,9 +94,10 @@ func runCard(a *App, name, id string) error {
 		return nil
 	}
 
-	// an editor outside kreida takes no lock: a save it made meanwhile wins
+	// an editor outside kreida takes no lock. Best effort only: a save it made before this second read is caught and
+	// nothing is written; a save that lands between this read and the write below is still written over.
 	if now, err := os.ReadFile(f); err != nil || string(now) != string(text) {
-		return fmt.Errorf("board %s changed while the card was replaced; nothing written, run it again", name)
+		return fmt.Errorf("board %s was saved outside kreida while the card was replaced; nothing written, run it again", name)
 	}
 
 	// save, not write: every byte outside the card stays, a missing last line break too

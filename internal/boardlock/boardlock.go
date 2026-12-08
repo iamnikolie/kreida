@@ -3,11 +3,17 @@
 package boardlock
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"syscall"
 )
+
+// Waiting, when set, is called with the board's name each time a Lock finds the lock held by another holder, just
+// before it waits. Tests set it to know a writer has reached the lock and is held there, with no sleep or timeout; it is
+// set before the writers start and cleared after they are done.
+var Waiting func(name string)
 
 // Lock takes the board's lock (an advisory flock on <home>/locks/<name>.lock, away from the watched boards directory)
 // and returns its release. A second Lock of the same board blocks until the first is released, also within one
@@ -23,7 +29,16 @@ func Lock(home, name string) (func(), error) {
 		return nil, err
 	}
 
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+	err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+	if errors.Is(err, syscall.EWOULDBLOCK) {
+		if Waiting != nil {
+			Waiting(name)
+		}
+
+		err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX)
+	}
+
+	if err != nil {
 		f.Close()
 
 		return nil, fmt.Errorf("lock board %s: %w", name, err)

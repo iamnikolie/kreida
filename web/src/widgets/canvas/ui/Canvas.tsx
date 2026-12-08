@@ -61,7 +61,7 @@ export function Canvas({ resp, name, theme, sketch, presentation, minimap, folds
     let id = requestAnimationFrame(function tick() { id = requestAnimationFrame(tick); });
     return () => cancelAnimationFrame(id);
   }, [capture, measured, fitStep, graph.nodes]);
-  useFitCheck(resp?.board, graph.nodes.length, presentation.goTo); // ?check: kreida check measures every card
+  useFitCheck(graph.laid, graph.nodes.length, presentation.goTo); // ?check: kreida check measures every card
   const live = useLiveValues(name, resp?.board);
   const onNodeDragStop = useMoveCard(name, graph.pos);
 

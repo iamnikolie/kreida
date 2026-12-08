@@ -1,0 +1,2 @@
+# A board with no cards yet: it parses, lays out and checks like any other.
+nodes: {}

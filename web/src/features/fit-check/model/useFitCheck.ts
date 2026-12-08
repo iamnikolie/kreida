@@ -78,51 +78,83 @@ async function settled(cards: number) {
   for (let t = 0; t < 30 && [...document.querySelectorAll<HTMLImageElement>('img.cimg')].some(i => !i.complete); t++) await pause(100);
 }
 
+/** What `kreida check` reads: how many views the page walked, the cards that show badly and the steps too small to read. */
+export interface CheckReport { views: number; problems: FitProblem[]; small: SmallStep[] }
+
+/** The page a check walks: the live one in useFitCheck, a stand-in in a test. */
+export interface CheckPage {
+  /** Opens a step (0-based), or the whole board for null. */
+  goTo(step: number | null): void;
+  /** Resolves once the view drawn by goTo is ready to measure. */
+  settle(): Promise<void>;
+  /** The faults of the cards `on` lets through. */
+  measure(on: (id: string) => boolean): Map<string, CardFault>;
+  /** The box the cards `on` lets through take, null for none. */
+  bounds(on: (id: string) => boolean): Rect | null;
+  /** The size of the view. */
+  size(): { width: number; height: number };
+}
+
 /**
- * `?check` (kreida check): once the board is laid out into `cards` nodes, shows the whole board and then each of its `steps:` in turn,
- * measures the cards each view shows, notes each step whose fit shrinks its cards below MIN_SCALE, and writes what it found into the page as JSON (`script#kreida-check`), where
- * `chrome --dump-dom` hands it to the command. A card some step brings in is named with the first step it shows badly in.
+ * Shows the whole board and then each of its `steps:` in turn, measures the cards each view shows and notes each step
+ * whose fit shrinks its cards below MIN_SCALE. A card some step brings in is named with the first step it shows badly in.
+ * A board with no cards walks its views all the same and reports nothing to fix.
  */
-export function useFitCheck(board: Board | undefined, cards: number, goTo: (step: number | null) => void) {
+export async function checkBoard(board: Board, page: CheckPage): Promise<CheckReport> {
+  // a card no step brings in shows from the start: it is named without a step
+  const steps = board.steps, always = visibleAt(board, steps, -1);
+  const found = new Map<string, FitProblem>();
+  const small: SmallStep[] = [];
+  const views: (number | null)[] = [null, ...steps.map((_, i) => i)];
+  for (const view of views) {
+    page.goTo(view);
+    await page.settle();
+    const on = view == null ? () => true : visibleAt(board, steps, view);
+    const faults = page.measure(on);
+    if (view != null) {
+      const s = smallStep(board, view, page.bounds(on), page.size());
+      if (s) small.push(s);
+    }
+    for (const [card, f] of faults) {
+      const was = found.get(card);
+      const step = always(card) || view == null ? null : view + 1;
+      const clip = Math.max(was?.clip ?? 0, f.clip ?? 0) || undefined;
+      found.set(card, {
+        card, title: board.nodes.find(n => n.id === card)?.title ?? '', step: was?.step ?? step,
+        ...(clip ? { clip } : {}), ...((was?.image ?? f.image) ? { image: was?.image ?? f.image } : {}),
+      });
+    }
+  }
+  return { views: views.length, problems: [...found.values()], small };
+}
+
+/**
+ * `?check` (kreida check): once `board` is laid out into `cards` nodes, walks it with checkBoard and writes the report
+ * into the page as JSON (`script#kreida-check`), where `chrome --dump-dom` hands it to the command. `board` is the board
+ * the layout is done for, not the one the server sent: until the layout is done it is undefined, and a laid-out board
+ * with no cards is checked like any other.
+ */
+export function useFitCheck(board: Board | null | undefined, cards: number, goTo: (step: number | null) => void) {
   const { query } = useMode();
   const flow = useReactFlow();
   const store = useStoreApi();
   const done = useRef(false);
   useEffect(() => {
-    if (!query.has('check') || !board || !cards || done.current) return;
+    if (!query.has('check') || !board || done.current) return;
     done.current = true;
     void (async () => {
-      // a card no step brings in shows from the start: it is named without a step
-      const steps = board.steps, always = visibleAt(board, steps, -1);
-      const found = new Map<string, FitProblem>();
-      const small: SmallStep[] = [];
-      const views: (number | null)[] = [null, ...steps.map((_, i) => i)];
-      for (const view of views) {
-        goTo(view);
-        await pause(80);
-        await settled(cards);
-        const on = view == null ? () => true : visibleAt(board, steps, view);
-        const faults = measureCards(document, board, on);
-        if (view != null) {
-          // the size the cards take comes from the layout, so it is the same whether or not the page drew a frame
-          const { width, height } = store.getState();
-          const s = smallStep(board, view, boundsOf(flow.getNodes(), on), { width: width || innerWidth, height: height || innerHeight });
-          if (s) small.push(s);
-        }
-        for (const [card, f] of faults) {
-          const was = found.get(card);
-          const step = always(card) || view == null ? null : view + 1;
-          const clip = Math.max(was?.clip ?? 0, f.clip ?? 0) || undefined;
-          found.set(card, {
-            card, title: board.nodes.find(n => n.id === card)?.title ?? '', step: was?.step ?? step,
-            ...(clip ? { clip } : {}), ...((was?.image ?? f.image) ? { image: was?.image ?? f.image } : {}),
-          });
-        }
-      }
+      const report = await checkBoard(board, {
+        goTo,
+        settle: async () => { await pause(80); await settled(cards); },
+        measure: on => measureCards(document, board, on),
+        bounds: on => boundsOf(flow.getNodes(), on),
+        // the size the cards take comes from the layout, so it is the same whether or not the page drew a frame
+        size: () => { const { width, height } = store.getState(); return { width: width || innerWidth, height: height || innerHeight }; },
+      });
       const el = document.createElement('script');
       el.type = 'application/json';
       el.id = 'kreida-check';
-      el.textContent = JSON.stringify({ views: views.length, problems: [...found.values()], small }).replace(/</g, '\\u003c');
+      el.textContent = JSON.stringify(report).replace(/</g, '\\u003c');
       document.body.append(el);
     })();
   }, [query, board, cards, goTo, flow, store]);

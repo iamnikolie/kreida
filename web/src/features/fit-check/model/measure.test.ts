@@ -1,6 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Board } from '@entities/board';
-import { fitScale, measureCards, MIN_SCALE, SLACK, smallStep } from './useFitCheck';
+import { layout, type Board } from '@entities/board';
+import { checkBoard, fitScale, measureCards, MIN_SCALE, SLACK, smallStep, type CheckPage } from './useFitCheck';
 
 // Just enough of the DOM for measureCards: boxes with scroll and client sizes, no layout engine.
 interface Box { sw?: number; cw?: number; sh?: number; ch?: number; skip?: boolean }
@@ -72,5 +74,23 @@ describe('a step too small to read', () => {
     const at = (scale: number) => ({ x: 0, y: 0, width: 1824 / scale, height: 10 });
     expect(smallStep(deck, 0, at(MIN_SCALE), slide)).toBeNull();
     expect(smallStep(deck, 0, at(MIN_SCALE - 0.01), slide)).not.toBeNull();
+  });
+});
+
+describe('a board with no cards', () => {
+  const empty = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../../test/fixtures/empty.json'), 'utf8')) as Board;
+
+  it('lays out into no nodes, a layout that is done rather than one still running', async () => {
+    expect((await layout(empty, {}, 'x')).nodes).toEqual([]);
+  });
+
+  it('is walked like any board and reports nothing to fix', async () => {
+    const walked: (number | null)[] = [];
+    const page: CheckPage = {
+      goTo: view => walked.push(view), settle: async () => {}, measure: () => new Map(), bounds: () => null,
+      size: () => ({ width: 1920, height: 1200 }),
+    };
+    expect(await checkBoard(empty, page)).toEqual({ views: 1, problems: [], small: [] });
+    expect(walked).toEqual([null]);
   });
 });
