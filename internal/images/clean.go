@@ -72,26 +72,7 @@ var cache = struct {
 }{m: map[string]cleaned{}}
 
 func clean(f File) (File, error) {
-	var (
-		out    []byte
-		orient = 1
-		colour colourNote
-		err    error
-	)
-
-	switch f.Type {
-	case "image/jpeg":
-		out, orient, colour, err = cleanJPEG(f.Bytes)
-	case "image/png":
-		out, orient, colour, err = cleanPNG(f.Bytes)
-	case "image/gif":
-		out, err = cleanGIF(f.Bytes)
-	case "image/webp":
-		out, orient, colour, err = cleanWebP(f.Bytes, f.W, f.H)
-	default:
-		err = errors.New("unknown type")
-	}
-
+	out, orient, colour, err := strip(f)
 	if err != nil {
 		return File{}, refuse(Unsupported, "cannot strip its metadata: %s", err)
 	}
@@ -124,10 +105,41 @@ func clean(f File) (File, error) {
 	return c, nil
 }
 
+// strip decodes the picture and writes it again by its type. A decoder that panics on a crafted file refuses that
+// file like any other it cannot read: the server, the cloud syncer and the CLI all clean pictures, and the syncer runs on
+// a goroutine of its own, where a panic would end the whole server.
+func strip(f File) (out []byte, orient int, colour colourNote, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			out, orient, colour, err = nil, 1, false, fmt.Errorf("its decoder failed: %v", r)
+		}
+	}()
+
+	orient = 1
+
+	switch f.Type {
+	case "image/jpeg":
+		out, orient, colour, err = cleanJPEG(f.Bytes)
+	case "image/png":
+		out, orient, colour, err = cleanPNG(f.Bytes)
+	case "image/gif":
+		out, err = cleanGIF(f.Bytes)
+	case "image/webp":
+		out, orient, colour, err = cleanWebP(f.Bytes, f.W, f.H)
+	default:
+		err = errors.New("unknown type")
+	}
+
+	return out, orient, colour, err
+}
+
 // colourNote is true when a picture's colour profile was dropped (see icc.go).
 type colourNote = bool
 
 var errPixels = errors.New("its pixels do not decode")
+
+// decodeWebP is webp.Decode; a test puts a decoder that panics in its place.
+var decodeWebP = webp.Decode
 
 // Every picture leaves as the encoder writes it from its decoded pixels: no byte of the original stream goes along, so
 // nothing a decoder skips (a trailer in a scan, a chunk's tail) can ride out with it. Only its colour is carried over,
@@ -690,7 +702,7 @@ func cleanWebP(d []byte, w, h int) ([]byte, int, colourNote, error) {
 		return nil, 0, false, errors.New("the WebP frame is not the size its header says")
 	}
 
-	src, err := webp.Decode(bytes.NewReader(d))
+	src, err := decodeWebP(bytes.NewReader(d))
 	if err != nil || src.Bounds().Dx() != w || src.Bounds().Dy() != h {
 		return nil, 0, false, errPixels
 	}
