@@ -199,12 +199,15 @@ func (s *Server) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if rec := recover(); rec != nil {
+				// the log has the panic; the caller, who may be on another machine, learns nothing of the inside
 				s.log.Error("handler panic", "path", r.URL.Path, "panic", rec)
-				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": fmt.Sprint(rec)})
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
 			}
 		}()
 
 		parts := splitPath(r)
+
+		headers(w.Header(), parts)
 
 		switch {
 		case at(parts, 0) == "api" && at(parts, 1) == "share":
@@ -223,6 +226,20 @@ func (s *Server) Handler() http.Handler {
 			s.static(w, r)
 		}
 	})
+}
+
+// headers sets what every response carries: no type sniffing and no referrer. Only a share link (its page /s/<token>
+// and its API) may be shown in another site's frame; the owner's editor never is, so no page can steer clicks on it.
+func headers(h http.Header, parts []string) {
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
+
+	if at(parts, 0) == "s" || at(parts, 0) == "api" && at(parts, 1) == "share" {
+		return
+	}
+
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("Content-Security-Policy", "frame-ancestors 'none'")
 }
 
 // health is the body of /api/health; `kreida up` reads it to see which mode the running server is in.

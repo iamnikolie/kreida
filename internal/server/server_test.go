@@ -596,6 +596,29 @@ func TestShareLinkServesOnlyItsBoardReadOnly(t *testing.T) {
 
 // The page of a share link asks for its board with ?lang=<page language> (kreida cloud picks the owner's name by it);
 // the local server has no use for it and answers as it always did.
+func TestOnlyAShareLinkMayBeFramedAndNothingIsSniffed(t *testing.T) {
+	h := start(t)
+	h.put("pub", "title: Pub\n")
+
+	tok, _ := h.shares.Share("pub")
+
+	for _, path := range []string{"/", "/?b=pub", "/api/boards", "/api/boards/pub", "/api/health"} {
+		r := h.get(path)
+		assert.Equal(t, "DENY", r.header.Get("X-Frame-Options"), path)
+		assert.Equal(t, "frame-ancestors 'none'", r.header.Get("Content-Security-Policy"), path)
+		assert.Equal(t, "nosniff", r.header.Get("X-Content-Type-Options"), path)
+		assert.Equal(t, "no-referrer", r.header.Get("Referrer-Policy"), path)
+	}
+
+	for _, path := range []string{"/s/" + tok, "/api/share/" + tok} {
+		r := h.get(path)
+		assert.Equal(t, 200, r.status, path)
+		assert.Empty(t, r.header.Get("X-Frame-Options"), "a client may embed a share link: "+path)
+		assert.Equal(t, "nosniff", r.header.Get("X-Content-Type-Options"), path)
+		assert.Equal(t, "no-referrer", r.header.Get("Referrer-Policy"), path)
+	}
+}
+
 func TestShareLinkIgnoresTheLangQuery(t *testing.T) {
 	h := start(t)
 	h.put("pub", "title: Pub\nnodes: { a: A }\n")
