@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -74,9 +75,20 @@ func start(t *testing.T, opts ...func(*server.Config)) *harness {
 	return &harness{t: t, srv: srv, ts: ts, paths: p, shares: share.Store{Paths: p}, port: port}
 }
 
+// put writes a board whole: the text goes to a file outside the watched directory first and is renamed into place, so
+// the watcher never snapshots a half-written board (an in-place write truncates first, and a loaded machine can let the
+// watcher read between the truncate and the write).
 func (h *harness) put(name, yaml string) {
 	h.t.Helper()
-	require.NoError(h.t, os.WriteFile(h.paths.BoardFile(name), []byte(yaml), 0o644))
+
+	tmp, err := os.CreateTemp(h.paths.Home, name+"-*.put")
+	require.NoError(h.t, err)
+
+	_, err = tmp.WriteString(yaml)
+	require.NoError(h.t, err)
+	require.NoError(h.t, tmp.Chmod(0o644))
+	require.NoError(h.t, tmp.Close())
+	require.NoError(h.t, os.Rename(tmp.Name(), h.paths.BoardFile(name)))
 }
 
 type reply struct {
@@ -313,12 +325,13 @@ func boardField(t *testing.T, r reply, key string) any {
 func TestUndoAndHistory(t *testing.T) {
 	h := start(t)
 
-	// the watcher snapshots a board 60 ms after it changes
+	// the watcher snapshots a board 60 ms after it changes; wait for the version itself, not for a count of versions
 	h.put("b", "title: one\n")
-	waitFor(t, func() bool { return historyLen(t, h, "b") == 1 })
+	waitFor(t, func() bool { return newestVersion(t, h, "b") == "title: one\n" })
 
 	h.put("b", "title: two\n")
-	waitFor(t, func() bool { return historyLen(t, h, "b") == 2 })
+	waitFor(t, func() bool { return newestVersion(t, h, "b") == "title: two\n" })
+	require.Equal(t, 2, historyLen(t, h, "b"))
 
 	r := h.get("/api/boards/b/history")
 	assert.Equal(t, 200, r.status)
@@ -354,6 +367,25 @@ func TestAChangedFileDropsDisplacedPositions(t *testing.T) {
 	// b got a neighbour
 	h.put("b", "nodes: { a: A, b: B }\nedges: [ b -> c ]\n")
 	waitFor(t, func() bool { return mustField(t, h.get("/api/boards/b"), "pos") == `{"a":{"x":1,"y":2}}` })
+}
+
+// newestVersion is the text of the board's newest saved version, "" while it has none.
+func newestVersion(t *testing.T, h *harness, name string) string {
+	t.Helper()
+
+	files, err := filepath.Glob(filepath.Join(h.paths.HistoryDir(name), "*.yaml"))
+	require.NoError(t, err)
+
+	if len(files) == 0 {
+		return ""
+	}
+
+	sort.Strings(files)
+
+	text, err := os.ReadFile(files[len(files)-1])
+	require.NoError(t, err)
+
+	return string(text)
 }
 
 func historyLen(t *testing.T, h *harness, name string) int {
