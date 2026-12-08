@@ -207,7 +207,7 @@ func (s *Server) Handler() http.Handler {
 
 		parts := splitPath(r)
 
-		headers(w.Header(), parts)
+		s.headers(w.Header(), parts)
 
 		switch {
 		case at(parts, 0) == "api" && at(parts, 1) == "share":
@@ -228,13 +228,15 @@ func (s *Server) Handler() http.Handler {
 	})
 }
 
-// headers sets what every response carries: no type sniffing and no referrer. Only a share link (its page /s/<token>
-// and its API) may be shown in another site's frame; the owner's editor never is, so no page can steer clicks on it.
-func headers(h http.Header, parts []string) {
+// headers sets what every response carries: no type sniffing and no referrer. Only the page of a live share link, the
+// exact path /s/<token>, may be shown in another site's frame; every other path refuses it, since the page opens as
+// the owner's writable editor wherever it is not a share link (/s?b=<board> included), and no site may steer clicks on
+// that.
+func (s *Server) headers(h http.Header, parts []string) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
 
-	if at(parts, 0) == "s" || at(parts, 0) == "api" && at(parts, 1) == "share" {
+	if len(parts) == 2 && parts[0] == "s" && s.shares.BoardOf(parts[1]) != "" {
 		return
 	}
 

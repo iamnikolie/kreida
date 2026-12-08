@@ -602,7 +602,9 @@ func TestOnlyAShareLinkMayBeFramedAndNothingIsSniffed(t *testing.T) {
 
 	tok, _ := h.shares.Share("pub")
 
-	for _, path := range []string{"/", "/?b=pub", "/api/boards", "/api/boards/pub", "/api/health"} {
+	// the page opens as the writable editor wherever the path is not a share link's
+	for _, path := range []string{"/", "/?b=pub", "/api/boards", "/api/boards/pub", "/api/health", "/s", "/s/", "/s?b=pub",
+		"/S?b=pub", "/s/?b=pub", "/s/not-a-live-token-000", "/s/" + tok + "/x", "/api/share/" + tok, "/assets/x.js"} {
 		r := h.get(path)
 		assert.Equal(t, "DENY", r.header.Get("X-Frame-Options"), path)
 		assert.Equal(t, "frame-ancestors 'none'", r.header.Get("Content-Security-Policy"), path)
@@ -610,7 +612,7 @@ func TestOnlyAShareLinkMayBeFramedAndNothingIsSniffed(t *testing.T) {
 		assert.Equal(t, "no-referrer", r.header.Get("Referrer-Policy"), path)
 	}
 
-	for _, path := range []string{"/s/" + tok, "/api/share/" + tok} {
+	for _, path := range []string{"/s/" + tok, "/s/" + tok + "?lang=en"} {
 		r := h.get(path)
 		assert.Equal(t, 200, r.status, path)
 		assert.Empty(t, r.header.Get("X-Frame-Options"), "a client may embed a share link: "+path)
