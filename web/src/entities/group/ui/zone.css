@@ -41,7 +41,7 @@
 .share .zone.lane .zl { font-size: 12px; }
 
 /* a group's header folds it (the editor, share links); a quiet chevron says so */
-.zone button.zl { border: 0; background: none; padding: 0; margin: 0 auto; width: max-content; display: flex; align-items: center; gap: 4px;
+.zone button.zl { border: 0; background: none; padding: 0; margin: 0 auto; width: fit-content; display: flex; align-items: center; gap: 4px;
   cursor: pointer; font-family: inherit; }
 .zone button.zl svg { opacity: .55; }
 .zone button.zl:hover { color: var(--fg); }
