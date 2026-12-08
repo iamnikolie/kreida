@@ -163,8 +163,8 @@ Live values: a card can show a number or status that refreshes while the board i
 cmd/url is allowed for that board: `kreida live <name>` lists sources, `kreida live <name> --allow [node]`
 approves them (an edited command is blocked again), `--revoke` drops them, `--run` prints current values.
 Show the user the commands from `kreida live <name>` and get their approval before `--allow`. Blocked cards read
-«не разрешено». Values like ok/up/true get a green dot, fail/down/error a red one. Share links show values,
-never the commands.
+«не разрешено». Values like ok/up/true get a green dot, fail/down/error a red one. Share links, exports and
+published boards show values, never the commands or URLs.
 
 Notes from the human (inbox): the user right-clicks a card (or the empty board) in the canvas → «Заметка для агента» and
 writes what to change. `kreida inbox [name]`

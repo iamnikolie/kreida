@@ -668,6 +668,18 @@ func TestShareLiveValuesNeverShowTheSource(t *testing.T) {
 	assert.Equal(t, map[string]any{"blocked": true}, m["no"])
 
 	assert.Equal(t, 405, h.do("POST", "/api/share/"+tok+"/live", "").status)
+
+	// nor in the board itself: the card keeps its live shape, without its source
+	r = h.get("/api/share/" + tok)
+	assert.Equal(t, 200, r.status)
+	assert.NotContains(t, r.body, "echo")
+
+	nodes := r.json(t)["board"].(map[string]any)["nodes"].([]any)
+	require.Len(t, nodes, 2)
+	assert.Equal(t, "", nodes[0].(map[string]any)["live"].(map[string]any)["source"])
+
+	// the owner's editor still sees what it runs
+	assert.Contains(t, h.get("/api/boards/pub").body, "cmd:echo hidden-command")
 }
 
 func TestLiveOfABoardThatDoesNotParseIs500(t *testing.T) {
