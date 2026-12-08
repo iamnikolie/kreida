@@ -79,3 +79,11 @@ original file.
 
 A board can name any image you can read, so check its paths before you send an
 export or share a link.
+
+## Share links
+
+`kreida share <name>` prints a read-only link that follows the board live. It
+works until `kreida unshare <name>`; `--for 7d` (or `12h`) makes it stop on its
+own. `--lan` lets other machines on your network open share links (and nothing
+else). They travel as plain HTTP there, so anyone on that network who sees a link
+or the traffic can open the board. Do not use `--lan` on a network you do not trust.

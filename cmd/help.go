@@ -32,7 +32,7 @@ func (a *App) helpText() string {
   kreida reset <name>           drop manual node positions (back to auto layout)
   kreida rm <name>              delete a board
   kreida url <name>             print board URL
-  kreida share <name> [--lan]   read-only live link for a client (--lan: reachable from other machines on the network)
+  kreida share <name> [--lan] [--for 7d]   read-only live link for a client (--lan: reachable from other machines on the network; --for: it stops working after that long)
   kreida unshare <name>         revoke the board's share link
   kreida shares                 list share links
   kreida live <name>            list live-card sources (cmd/url) and whether each is allowed

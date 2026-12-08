@@ -39,6 +39,7 @@ func newUpCmd(a *App) *cobra.Command {
 				}
 
 				fmt.Fprintf(a.Out, "LAN: share links only — %s\n", strings.Join(urls, "  "))
+				fmt.Fprintln(a.Err, lanWarning)
 			}
 
 			return nil
