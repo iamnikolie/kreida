@@ -705,6 +705,35 @@ func TestShareLiveValuesNeverShowTheSource(t *testing.T) {
 	assert.Contains(t, h.get("/api/boards/pub").body, "cmd:echo hidden-command")
 }
 
+func TestShareLiveErrorsNeverQuoteTheCommandOrTheURL(t *testing.T) {
+	h := start(t)
+	h.put("pub", "nodes:\n  c: { live: { cmd: \"echo secret-stderr >&2; false\" } }\n"+
+		"  q: { live: { cmd: \"exit 3 # secret-cmd\" } }\n"+
+		"  u: { live: { url: \"http://127.0.0.1:1/v1?key=secret-key\" } }\n")
+
+	allow := `[{"board":"pub","source":"cmd:echo secret-stderr >&2; false","at":"2026-01-01T00:00:00.000Z"},` +
+		`{"board":"pub","source":"cmd:exit 3 # secret-cmd","at":"2026-01-01T00:00:00.000Z"},` +
+		`{"board":"pub","source":"url:http://127.0.0.1:1/v1?key=secret-key","at":"2026-01-01T00:00:00.000Z"}]`
+	require.NoError(t, os.WriteFile(h.paths.AllowFile(), []byte(allow), 0o600))
+
+	tok, _ := h.shares.Share("pub")
+
+	// the owner's editor keeps the detail
+	own := h.get("/api/boards/pub/live").body
+	assert.Contains(t, own, "secret-stderr")
+	assert.Contains(t, own, "secret-cmd")
+	assert.Contains(t, own, "secret-key")
+
+	r := h.get("/api/share/" + tok + "/live")
+	assert.Equal(t, 200, r.status)
+	assert.NotContains(t, r.body, "secret")
+
+	m := r.json(t)
+	for _, id := range []string{"c", "q", "u"} {
+		assert.Equal(t, "the source failed", m[id].(map[string]any)["error"], id)
+	}
+}
+
 func TestLiveOfABoardThatDoesNotParseIs500(t *testing.T) {
 	h := start(t)
 	h.put("b", "nodes:\n  a: { live: { cmd: x, url: \"http://x\" } }\n")
