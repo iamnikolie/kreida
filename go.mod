@@ -2,7 +2,7 @@ module github.com/iamnikolie/kreida
 
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/fsnotify/fsnotify v1.9.0
