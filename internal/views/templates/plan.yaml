@@ -1,0 +1,32 @@
+version: 1
+title: Delivery plan
+context: Example schedule
+pages:
+  - id: work
+    title: Work
+    heading: Plan the next release
+    blocks:
+      - id: tasks
+        kind: board
+        title: Work queue
+        group: lane
+        columns:
+          - {key: title, label: Task}
+          - {key: lane, label: State, edit: select, required: true, options: [Ready, Active, Done]}
+          - {key: owner, label: Owner, edit: text}
+        rows:
+          - {title: Verify the build, lane: Ready, owner: Engineering}
+          - {title: Check contrast, lane: Active, owner: Design}
+          - {title: Write release notes, lane: Done, owner: Product}
+  - id: dates
+    title: Calendar
+    heading: Release calendar
+    blocks:
+      - id: schedule
+        kind: calendar
+        title: Milestones
+        rows:
+          - {date: "2026-12-14", label: Review}
+          - {date: "2026-12-16", label: Ship}
+actions:
+  - {id: plan, label: Save plan}

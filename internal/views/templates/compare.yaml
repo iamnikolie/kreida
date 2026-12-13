@@ -1,0 +1,28 @@
+version: 1
+title: Compare options
+context: Replace the sample ratings before use
+widgets:
+  scorecard:
+    kind: table
+    columns:
+      - {key: option, label: Option}
+      - {key: rating, label: Rating, edit: number, format: number, required: true}
+      - {key: note, label: Rationale, edit: text}
+pages:
+  - id: options
+    title: Compare
+    heading: Compare two approaches
+    blocks:
+      - id: choices
+        widget: scorecard
+        title: Rate each option
+        rows:
+          - {option: Single worker, rating: 3, note: Low startup cost}
+          - {option: Parallel workers, rating: 4, note: Higher concurrency}
+      - id: notes
+        kind: text
+        title: Review scope
+        rows:
+          - {label: Evidence, detail: Open each option to change its rating or rationale.}
+actions:
+  - {id: send, label: Save ratings}

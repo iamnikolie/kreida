@@ -1,0 +1,41 @@
+version: 1
+title: Delivery report
+context: Illustrative sample
+pages:
+  - id: summary
+    title: Summary
+    heading: Work by team
+    hint: Select a number to inspect its underlying tasks.
+    blocks:
+      - id: totals
+        title: Hours by team and state
+        kind: pivot
+        link: tasks
+        match: team
+        group: state
+        aggregate: sum
+        value: hours
+      - id: counts
+        title: Number of tasks by state
+        kind: pivot
+        link: tasks
+        match: state
+  - id: details
+    title: Details
+    heading: Delivery queue
+    blocks:
+      - id: tasks
+        title: Tasks
+        kind: table
+        columns:
+          - {key: title, label: Task}
+          - {key: team, label: Team}
+          - {key: state, label: State, edit: select, options: [Planned, Active, Done]}
+          - {key: hours, label: Hours, format: number, edit: number}
+        rows:
+          - {title: Fix sidebar, team: Product, state: Active, hours: 2}
+          - {title: Test navigation, team: Product, state: Active, hours: 4}
+          - {title: Add export, team: Product, state: Planned, hours: 3}
+          - {title: Review contract, team: Platform, state: Active, hours: 5}
+          - {title: Move worker, team: Platform, state: Done, hours: 8}
+          - {title: Verify backups, team: Platform, state: Done, hours: 2}

@@ -37,6 +37,19 @@ PNG export uses a local Chromium-based browser.
 
 Run `./kreida skill` for the YAML reference and `./kreida help` for commands.
 
+## Interactive pages
+
+An agent can also build a page for a person to work in, then read back what they did. Pages hold tables, boards, forms, charts, pivots, trees, diffs and calendars.
+
+```sh
+./kreida app template review > review.yaml        # templates: review, plan, compare, report, analytics
+./kreida app review.yaml -o review.html            # one offline HTML file
+./kreida app review.yaml --wait --timeout 5m       # local page; the person's answer comes back on stdout
+./kreida app generate rows.jsonl -o rows.html      # a dashboard inferred from JSON rows
+```
+
+Edits, selections, form answers and button presses return as JSON. Kreida runs nothing on its own. A command runs only when you pass a bindings file and `--enable-commands`. `./kreida skill` documents the format.
+
 ## Images on cards
 
 A card can show a local picture:

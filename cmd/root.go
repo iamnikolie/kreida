@@ -128,6 +128,7 @@ func NewRoot(a *App) *cobra.Command {
 		newUpCmd, newDownCmd, newOpenCmd, newLsCmd, newNewCmd, newTemplatesCmd, newSetCmd, newCatCmd, newPathCmd,
 		newUndoCmd, newHistoryCmd, newExportCmd, newImportCmd, newPngCmd, newPdfCmd, newCheckCmd, newResetCmd, newRmCmd, newURLCmd,
 		newShareCmd, newUnshareCmd, newSharesCmd, newLiveCmd, newPublishCmd, newUnpublishCmd, newPublishedCmd, newCloudCmd,
+		newAppCmd, newTableCmd, newKanbanCmd, newDashboardCmd, newFormCmd,
 		newInboxCmd, newResolveCmd, newCardCmd, newSkillCmd, newServeCmd,
 	} {
 		root.AddCommand(add(a))
