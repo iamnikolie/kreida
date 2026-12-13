@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -11,7 +12,8 @@ import (
 )
 
 func newCheckCmd(a *App) *cobra.Command {
-	return &cobra.Command{
+	var asJSON bool
+	c := &cobra.Command{
 		Use: "check <name>", Short: "Find clipped text, missing pictures and steps too small to read, in the board and each step",
 		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -51,6 +53,19 @@ func newCheckCmd(a *App) *cobra.Command {
 				return err
 			}
 
+			if asJSON {
+				ok := len(r.Problems) == 0 && len(r.Small) == 0
+				if err := json.NewEncoder(a.Out).Encode(struct {
+					OK bool `json:"ok"`
+					*render.CheckReport
+				}{ok, r}); err != nil {
+					return err
+				}
+				if !ok {
+					return fmt.Errorf("%s: %s to fix", name, toFix(len(r.Problems), len(r.Small)))
+				}
+				return nil
+			}
 			if len(r.Problems) == 0 && len(r.Small) == 0 {
 				fmt.Fprintf(a.Out, "ok %s: no clipped text or missing picture in %s\n", name, views(len(b.Steps)))
 
@@ -68,6 +83,8 @@ func newCheckCmd(a *App) *cobra.Command {
 			return fmt.Errorf("%s: %s to fix", name, toFix(len(r.Problems), len(r.Small)))
 		},
 	}
+	c.Flags().BoolVar(&asJSON, "json", false, "emit the render report as JSON")
+	return c
 }
 
 // views says what the check looked at.
