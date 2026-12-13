@@ -1,0 +1,30 @@
+version: 1
+title: Code review
+context: Example change
+pages:
+  - id: change
+    title: Change
+    heading: Review the retry policy
+    blocks:
+      - id: patch
+        kind: diff
+        title: Worker configuration
+        rows:
+          - before: "attempts = 0"
+            after: "attempts = 2"
+      - id: checks
+        kind: tree
+        title: Evidence
+        span: 6
+        rows:
+          - label: Failure handling
+            children: [Missing response, Interrupted worker, Exhausted retry limit]
+      - id: feedback
+        kind: form
+        title: Decision
+        span: 6
+        columns:
+          - {key: outcome, label: Recommendation, edit: select, required: true, options: [Approve, Revise]}
+          - {key: comment, label: Review note, edit: textarea}
+actions:
+  - {id: respond, label: Save review, confirm: "Save this recommendation?"}

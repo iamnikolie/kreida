@@ -1,0 +1,42 @@
+version: 1
+title: Analytics
+context: Illustrative weekly counts
+pages:
+  - id: summary
+    title: Summary
+    heading: Orders by day
+    blocks:
+      - id: traffic
+        kind: trend
+        title: Daily orders
+        span: 8
+        columns:
+          - {key: day, label: Day}
+          - {key: orders, label: Orders}
+        rows:
+          - {day: Mon, orders: 10}
+          - {day: Tue, orders: 12}
+          - {day: Wed, orders: 9}
+          - {day: Thu, orders: 15}
+          - {day: Fri, orders: 18}
+      - id: groups
+        kind: bars
+        title: By channel
+        span: 4
+        link: details
+        match: channel
+        rows:
+          - {label: Online, value: 44}
+          - {label: Store, value: 20}
+  - id: channels
+    title: Channels
+    blocks:
+      - id: details
+        kind: table
+        title: Channel totals
+        columns:
+          - {key: channel, label: Channel}
+          - {key: orders, label: Orders, format: number}
+        rows:
+          - {channel: Online, orders: 44}
+          - {channel: Store, orders: 20}

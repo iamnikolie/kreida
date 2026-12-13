@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111614">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Kreida</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<header><div class="frame bar">
+<div class="brand" translate="no"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path fill="currentColor" d="M3 3h7v26H3zM13 14 22 3h8L19 16l11 13h-9L13 19z"/></svg>Kreida</div>
+<b id="name"></b><div class="spacer"></div><span id="mode"></span><button type="button" class="icon" id="editLayout" aria-label="Edit layout" title="Edit layout"></button><button type="button" class="icon" id="theme" aria-label="Switch theme"></button>
+</div></header>
+<main class="frame">
+<nav aria-label="Workspace pages"></nav>
+<div class="head"><div><h1></h1><p id="subtitle"></p></div><div class="tools" id="commands"></div></div>
+<div class="notice" role="status" hidden></div>
+<div id="layout" hidden></div>
+<div id="grid"></div>
+<footer><span id="context"></span><span id="changes"></span></footer>
+</main>
+<dialog aria-labelledby="modalTitle"><div id="modal"></div></dialog>
+<script id="data" type="application/json">__DATA__</script>
+<script>/*JS*/</script></body></html>

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -156,7 +157,9 @@ func (a *App) readSource(src string) (string, error) {
 }
 
 func newLsCmd(a *App) *cobra.Command {
-	return &cobra.Command{
+	var asJSON bool
+	var filter string
+	c := &cobra.Command{
 		Use: "ls", Short: "List boards", Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rt, err := a.env()
@@ -169,26 +172,42 @@ func newLsCmd(a *App) *cobra.Command {
 				return err
 			}
 
+			rows := []boardInfo{}
+			filter = strings.ToLower(filter)
 			for _, e := range entries {
 				name, ok := strings.CutSuffix(e.Name(), ".yaml")
 				if !ok {
 					continue
 				}
-
-				title := "(invalid)"
-
-				if text, err := os.ReadFile(rt.paths.BoardFile(name)); err == nil {
-					if b, err := board.Parse(string(text)); err == nil {
-						title = b.Title
+				data, err := os.ReadFile(rt.paths.BoardFile(name))
+				var parsed *board.Board
+				if err == nil {
+					if b, err := board.Parse(string(data)); err == nil {
+						parsed = b
 					}
 				}
-
-				fmt.Fprintf(a.Out, "%-24s %s\n", name, title)
+				title := "(invalid)"
+				if parsed != nil {
+					title = parsed.Title
+				}
+				if filter != "" && !strings.Contains(strings.ToLower(name), filter) && !strings.Contains(strings.ToLower(title), filter) {
+					continue
+				}
+				if asJSON {
+					rows = append(rows, describeBoard(name, data, parsed))
+				} else {
+					fmt.Fprintf(a.Out, "%-24s %s\n", name, title)
+				}
 			}
-
+			if asJSON {
+				return json.NewEncoder(a.Out).Encode(rows)
+			}
 			return nil
 		},
 	}
+	c.Flags().BoolVar(&asJSON, "json", false, "list metadata, counts and revisions")
+	c.Flags().StringVar(&filter, "filter", "", "case-insensitive substring in board name or title")
+	return c
 }
 
 func newNewCmd(a *App) *cobra.Command {
@@ -254,7 +273,9 @@ func newTemplatesCmd(a *App) *cobra.Command {
 }
 
 func newSetCmd(a *App) *cobra.Command {
-	return &cobra.Command{
+	var preview bool
+	var expected string
+	c := &cobra.Command{
 		Use: "set <name> [file|-]", Short: "Replace board YAML (validated); stdin when no file", Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rt, err := a.env()
@@ -272,7 +293,14 @@ func newSetCmd(a *App) *cobra.Command {
 				return err
 			}
 
-			if err := rt.write(name, text); err != nil {
+			if cmd.Flags().Changed("if-match") && expected == "" {
+				return errors.New("empty --if-match revision")
+			}
+			if expected != "" || preview {
+				if err := rt.setChecked(a.Out, name, text, expected, preview); err != nil || preview {
+					return err
+				}
+			} else if err := rt.write(name, text); err != nil {
 				return err
 			}
 
@@ -282,10 +310,16 @@ func newSetCmd(a *App) *cobra.Command {
 			return nil
 		},
 	}
+	c.Flags().BoolVar(&preview, "dry-run", false, "validate and report card changes without saving")
+	c.Flags().StringVar(&expected, "if-match", "", "save only if the board still has this SHA-256 revision")
+	return c
 }
 
 func newCatCmd(a *App) *cobra.Command {
-	return &cobra.Command{
+	var summary bool
+	var focus string
+	var depth int
+	c := &cobra.Command{
 		Use: "cat <name>", Short: "Print board YAML", Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rt, err := a.env()
@@ -303,11 +337,27 @@ func newCatCmd(a *App) *cobra.Command {
 				return err
 			}
 
+			if cmd.Flags().Changed("focus") && focus == "" {
+				return errors.New("empty --focus ID")
+			}
+			if cmd.Flags().Changed("depth") && focus == "" {
+				return errors.New("--depth requires --focus")
+			}
+			if summary && focus != "" {
+				return errors.New("choose --summary or --focus")
+			}
+			if summary || focus != "" {
+				return writeSlice(a.Out, args[0], text, focus, depth)
+			}
 			_, err = a.Out.Write(text)
 
 			return err
 		},
 	}
+	c.Flags().BoolVar(&summary, "summary", false, "JSON board overview with card IDs and titles")
+	c.Flags().StringVar(&focus, "focus", "", "JSON card and its neighbours")
+	c.Flags().IntVar(&depth, "depth", 1, "hops in either direction with --focus (0 to 5)")
+	return c
 }
 
 func newPathCmd(a *App) *cobra.Command {

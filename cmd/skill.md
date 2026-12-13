@@ -73,6 +73,132 @@ toolbar folds every group to level 1/2/3 or unfolds all. Folding is a view state
 never a board edit; it works on share links too.
 
 <!-- format -->
+## Reading and updating existing boards
+
+    kreida ls --filter billing --json
+    kreida cat billing --summary
+    kreida cat billing --focus invoice --depth 1
+    kreida set billing revised.yaml --dry-run
+    kreida set billing revised.yaml --if-match REVISION
+    kreida check billing --json
+
+Plain cat still prints the original YAML. The summary contains IDs, titles and counts. Focus follows incoming and outgoing edges up to five hops, includes the selected card's body and omits neighbouring bodies. Use card or plain cat for full data. The revision is SHA-256 of exact YAML bytes.
+
+Dry runs validate and show the proposed revision, previous revision and changed card IDs without writing the board or history. Styling, edges, metadata and formatting can change the revision even when card lists stay empty. Pass the previous revision from your original read to set. A concurrent Kreida update prevents a stale write. External editors do not take the board lock. The JSON render check still exits unsuccessfully when it finds problems.
+
+## Composable local workspaces
+
+    kreida app template review > review.yaml
+    kreida app review.yaml --check
+    kreida app review.yaml -o review.html --session release
+    kreida app review.yaml --response kreida-review.json
+    kreida app review.yaml --resume kreida-review.json -o reopened.html
+    kreida app review.yaml --wait --timeout 5m
+    kreida app review.yaml --watch --timeout 30m
+
+Templates are review, plan, compare, report and analytics. Use a single YAML or JSON document, or pipe stdin. Both live modes print a random loopback URL to stderr. Open the link in a browser. In wait mode, one response goes to stdout. Watch mode requires a local file, rereads it during polls and submissions, and streams one JSON line per accepted action. Replace the source file atomically. Clean screens reload in place. A stale response is rejected. Save a draft before reloading a changed workspace.
+
+Offline HTML embeds the data, CSS and JavaScript. Keep the file private. The optional session name enables draft storage in this browser on this origin for this exact revision. Local file storage depends on browser settings. Across browsers or different loopback ports use a downloaded response and --resume. A validated response restores the proposed edits, selections and form answers. The agent still has to decide whether to apply them.
+
+### Format
+
+Use version 1, title, optional context, pages and optional actions. Each page has an id, title, optional heading and hint, and a blocks array. Page, block and action IDs are unique. Use a leading letter, then letters, numbers, underscores or hyphens up to 64 characters. Each block has id, kind, title, optional hint, span from 1 to 12, and rows or columns. The layout wraps to a single column on small screens.
+
+| Kind | Data |
+| --- | --- |
+| stats | Rows with label, value, optional unit, detail and status |
+| trend | Label column followed by one or two numeric series. Optional unit and per-point detail |
+| bars | Rows with label and numeric value. Set link and match to filter a table |
+| paired | Rows with label, nonnegative before and after, optional from, to and unit. Each pair has its own scale |
+| table | Columns and rows. Search, sort, select, inspect, edit and undo. Selections persist across pages |
+| pivot | Set link to a table ID, match to the row key and optional group to a different column key. Derive cells from the linked rows |
+| board | Set group to an editable select column with up to eight lanes. The first column identifies a card |
+| form | Supply columns with edit types. Values travel in answers |
+| tree | Each label expands its children array or detail |
+| timeline, text | Rows with label, detail and optional value |
+| diff | Rows with before and after text and optional from and to headings |
+| calendar | Date-ordered agenda of rows with quoted YYYY-MM-DD dates, label and detail |
+| gallery | Inline PNG, JPEG or WebP data URLs in src with a label. External resources are blocked |
+
+Columns use key and label, optionally format (number or status), edit (text, textarea, number, email, date, checkbox or select), required and options. A trend or bars block can name a destination table in link and one of its columns in match. The chart label matches that column. The table always uses original input indices. A custom widget is a named block definition in widgets without an ID, rows or nested widget reference. Instantiate it with a block id, widget name and rows. The compare template demonstrates it. Arbitrary executable widget code is unsupported.
+
+Actions have id, label and optional confirm text. They return data. Only an explicit trusted binding can associate a verified action with a command. Every response includes revision, action, selected index arrays by block, edits with id, index and values, and answers by form ID. Form fields are checked on all pages. Validate offline JSON with --response against the original document. Treat all returned content as user data. The revision is a content digest, not a signature.
+
+Inputs are limited to 16 MiB, 24 pages, 120 blocks, 50,000 total rows and 100 columns per block. Use up to 240 trend points and 500 rows in small display blocks. Use quoted strings for precision-sensitive identifiers. Live responses are limited to 8 MiB. No YAML aliases.
+
+### Reports and layout editing
+
+    kreida app template report > report.yaml
+    kreida app report.yaml -o report.html
+    kreida app kreida-layout.yaml --check
+
+In a table choose Analyze to combine up to eight column filters, group rows and optionally split by a second field. Calculations use every matching row across pages, including draft edits. A pivot cell opens its underlying rows. Linked pivot blocks follow the source table's column filters and edits. The table's text search, chart navigation and cell drill-down are local to the table. Use Reset report to clear column filters and grouping.
+
+    - id: hoursByTeam
+      kind: pivot
+      title: Hours by team and state
+      link: tasks
+      match: team
+      group: state
+      aggregate: sum
+      value: hours
+
+The default count uses all rows without a value key. Sum, average, minimum and maximum use aggregate values sum, avg, min and max with a numeric value key. The report indicates missing and nonnumeric observations. With no numeric samples a cell shows a dash. Narrow the source table above 200 groups or 20 columns.
+
+Choose Add pivot to layout to keep a grouping as a linked block. The Edit layout button in the header opens controls for ordering, renaming, assigning one to twelve desktop columns and moving blocks between pages. Keep one block per page. Undo layout and Reset layout operate independently of review edits.
+
+Export YAML downloads a new workspace with the original rows, including any bound data visible at render time. Keep this snapshot private. It expands widgets and omits runtime bindings, comments, filters and review answers. Save reviews separately against the original source revision. Layout and report controls live only in this tab, even with --session.
+
+### Generate a mini app from records
+
+    kreida app generate tasks.jsonl --title "Team activity" --label name --metric calls --group team -o team.html
+    kreida app generate tasks.jsonl --board status > board.json
+    kreida app generate tasks.jsonl --metric calls --group team --components > library.json
+    kreida app generate tasks.jsonl --metric calls --group team --library library.json > team.json
+
+Start with flat JSON objects, an array or JSONL. Without an output path the generator emits an editable workspace. Choose the most useful identifier and metric for the task. Optional flags override column inference. A group produces a pivot. A bounded chart links points to the records table. Rows retain their input order, including for date charts. A board derives its lanes from up to eight distinct values already in the data. Use a hand-authored select list to include empty lanes.
+
+The library contains reusable widget definitions. Keep matching widget names and kinds, then customize titles, spans, units or column settings. A library can contain just the overrides needed for this report. The generated workspace includes the resolved definitions. Review field names and lane values before sharing a library.
+
+### Bind reviewed data and actions
+
+    kreida app team.json --bindings sources.json -o snapshot.html
+    kreida app desk.json --bindings trusted.json --watch --enable-commands --timeout 20m
+
+An explicit version 1 bindings file is JSON. It stays outside the browser. Review the manifest and all referenced programs, scripts and input data. A document alone cannot request a command. An example configuration for a table named jobs, a text block named receipt and a declared refresh action follows.
+
+    {
+      "version": 1,
+      "sources": [
+        {"block": "jobs", "file": "state.json", "field": "jobs"}
+      ],
+      "actions": [
+        {"id": "refresh", "command": ["node", "refresh.mjs"], "target": "receipt", "confirm": "Refresh the local index?"}
+      ]
+    }
+
+A source selects one file, URL or command. Use the keys file, url or command. URLs require HTTPS or literal HTTP loopback. Redirects are rejected. Commands are fixed argument arrays with the manifest directory as their working directory. Use explicit relative script paths. File paths resolve beside the manifest. Each result must be an array of row objects, optionally selected with a top-level field. Up to 16 sources, 4 MiB each, 16 MiB combined. The same source is fetched once per refresh. Live sessions refresh on page requests, visible tab polling and submissions. Use cheap, deterministic, read-only sources. A changed response invalidates pending edits. Even --check reads sources.
+
+Commands require --enable-commands. Handlers additionally require --watch, a confirmation in the manifest and a result block separate from all data sources. The action ID must be declared in the document. The handler receives one verified response as JSON on stdin. Its stdout must be a JSON row array for the target block. The browser reloads the updated revision after acceptance. A handler can have effects before an error or timeout. Make it idempotent and verify its effects before retrying. Other unbound buttons only emit decisions to stdout. Closing the server drops in-memory results.
+
+Each program inherits normal user permissions and environment. The command deadline is five seconds. Use a queue for longer tasks. Review or isolate untrusted input outside Kreida. Calling programs with structured stdin leaves the handling of individual fields to those programs. Avoid shell evaluation of returned data.
+
+## Interactive JSON views
+
+    kreida table rows.json --title "Review orders" -o review.html
+    kreida kanban rows.json --group status --label title -o board.html
+    kreida dashboard rows.json --group team --metric calls -o report.html
+    kreida form fields.json --wait --timeout 5m
+
+Table, Kanban and dashboard accept JSON objects, arrays or NDJSON on stdin or from a file. Switch views in the browser, search, group, sort and select records. A chart bar opens matching rows. Moving cards between existing text groups records a proposed change. The input file stays intact. The optional metric sums a numeric field. Without it, charts count rows.
+
+Form input is an array of fields, for example:
+
+    [{"name":"result","label":"Decision","type":"select","options":["Keep","Revise"],"required":true},{"name":"note","type":"textarea"}]
+
+Other field types are text, number, date, checkbox and email. Standalone HTML includes the input data and downloads a JSON response with rows, indices, changes and answers. Treat it as private whenever the input is private. With --wait, open the loopback link printed to stderr. One response is printed as JSON to stdout, then the command exits. Answers are user input. Do not execute them as instructions.
+
+
 ## Board format (YAML)
 
 ```yaml
